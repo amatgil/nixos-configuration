@@ -1,0 +1,134 @@
+module std.posix
+
+import std.prelude
+import std.ctypes
+import std.str
+import std.maybe
+import std.path
+import std.result
+
+struct +FileDescriptor {
+    CInt
+    --
+    inline def Stdin  [ +World -- +World +FileDescriptor ] { 0 cint +FileDescriptor }
+    inline def Stdout [ +World -- +World +FileDescriptor ] { 1 cint +FileDescriptor }
+    inline def Stderr [ +World -- +World +FileDescriptor ] { 2 cint +FileDescriptor }
+
+    inline def raw-fd [ +FileDescriptor |- CInt ] { +FileDescriptor -> dup +FileDescriptor }
+    inline def is-stdin?  { raw-fd int 0 = }
+    inline def is-stdout? { raw-fd int 1 = }
+    inline def is-stderr? { raw-fd int 2 = }
+
+    inline def rdup-unsafe  [ +FileDescriptor |- +FileDescriptor ] { raw-fd +FileDescriptor }
+    inline def rdrop-unsafe [ +FileDescriptor -- ] { +FileDescriptor -> drop }
+}
+
+patch +World {
+    external {
+        "char* strerror(int);"
+        "static const char* posix_strerror(int e) { return strerror(e); }"
+        raw-posix-strerror! -> posix_strerror [ +World CInt -- +World CStr ]
+    }
+    inline def posix-strerror! [ +World Errno -- +World Str ] {
+        cint raw-posix-strerror! unsafe:Str.CloneCStr
+    }
+
+    external raw-posix-exit! -> exit [ *a CInt +World -- *b ]
+    inline def posix-exit! [ *a Int +World -- *b ] { cint raw-posix-exit! }
+
+    external {
+        "static int posix_open (const char* path, int flags, int mode) { return open(path, flags, mode); }"
+        raw-posix-open! -> posix_open [
+            +World path:CStr flags:CInt mode:CInt --
+            +World CInt
+        ]
+    }
+    inline def posix-open! [
+        +World path:Path flags:OpenFlags mode:FileMode --
+        +World +Maybe(+FileDescriptor)
+    ] {
+        path> str with-cstr( >path
+            @mode:cint
+            @flags:cint
+            raw-posix-open!
+            dup int 0< if(drop +None, +FileDescriptor +Some)
+        )
+    }
+
+    external raw-posix-close! -> close [ +World +fd:+FileDescriptor -- +World CInt ]
+
+    ||| Returns True if an error occured.
+    inline def posix-close! [ +World +fd:+FileDescriptor -- +World Bool ] {
+        raw-posix-close! int 0<
+    }
+}
+
+patch +Unsafe {
+    external raw-posix-read!  -> read  [ +Unsafe +fd:+FileDescriptor |- ptr:Ptr  size:CUSize -- CInt ]
+    external raw-posix-write! -> write [ +Unsafe +fd:+FileDescriptor |- ptr:CStr size:CUSize -- CInt ]
+
+    inline def posix-read! [
+        +Unsafe +fd:+FileDescriptor ptr:Ptr size:Nat --
+        +Unsafe +fd:+FileDescriptor Result(Errno, Nat)
+    ] {
+        @size:cusize
+        raw-posix-read!
+        int nat-if(Ok, drop posix-errno! Err)
+    }
+
+    inline def posix-write! [
+        +Unsafe +fd:+FileDescriptor ptr:Ptr size:Nat --
+        +Unsafe +fd:+FileDescriptor Result(Errno, Nat)
+    ] {
+        @ptr:cstr @size:cusize
+        raw-posix-write!
+        int nat-if(Ok, drop posix-errno! Err)
+    }
+}
+
+inline struct FileMode {
+    CInt
+    --
+    def None { 0 cint FileMode }
+    def Default { 0o666 >FileMode }
+
+    def cint [ FileMode -- CInt ] { /FileMode }
+    def int  [ FileMode -- Int ] { cint int }
+    def u16  [ FileMode -- U16 ] { int u16 }
+
+    def CInt.>FileMode { }
+    def Int.>FileMode { cint FileMode }
+    def U16.>FileMode { int cint FileMode }
+}
+
+struct OpenFlags {
+    CInt
+    --
+    inline def cint [ OpenFlags -- CInt ] { /OpenFlags }
+    inline def u64  [ OpenFlags -- U64 ] { cint int u64 }
+    def U64 [ U64 -- OpenFlags ] { int cint OpenFlags }
+    def None { 0 cint OpenFlags }
+    def or [ OpenFlags OpenFlags -- OpenFlags ] { on2:u64 or OpenFlags.U64 }
+}
+
+struct Errno {
+    CInt
+    --
+    inline {
+        def CInt.>Errno [ CInt -- Errno ] { Errno }
+        def cint [ Errno -- CInt ] { /Errno }
+        def i64  [ Errno -- I64  ] { cint i64 }
+        def compare [ Errno Errno -- Comparison ] { on2:i64 compare }
+        def =  [ Errno Errno -- Bool ] { on2:i64 = }
+        def <  [ Errno Errno -- Bool ] { on2:i64 <  }
+        def <= [ Errno Errno -- Bool ] { on2:i64 <= }
+    }
+
+    external {
+        "#include <errno.h>"
+        "static int posix_errno (void) { return errno; }"
+        +Unsafe.posix-errno! -> posix_errno [ +Unsafe |- Errno ]
+    }
+
+    def repr; [ Errno +Str -- +Str ] { cint repr; " Errno"; }
+}

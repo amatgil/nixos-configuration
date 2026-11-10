@@ -1,0 +1,66 @@
+module std.output
+
+import std.prelude
+import std.str
+import std.byte
+import std.buffer
+import std.file
+
+def OUTPUT_BUFFER_SIZE [ Nat ] { 4096u }
+
+struct +Output {
+    size: Nat
+    +file: +File
+    +buffer: +Buffer
+    --
+
+    def start! [ +File -- +Output ] {
+        >+file
+        0u >size
+        OUTPUT_BUFFER_SIZE +Buffer.New >+buffer
+        +Output
+    }
+
+    def end! [ +Output -- +File ] {
+        flush! /+Output +file> ldrop
+    }
+
+    def flush! [ +Output |- ] {
+        +buffer:base >ptr size >size +file:unsafe:write-bytes! drop
+        0u size!
+    }
+
+    def offset [ +Output |- Nat ] {
+        size
+    }
+
+    def capacity-total [ +Output |- Nat ] { +buffer:size }
+    def capacity-remaining [ +Output |- Nat ] { capacity-total size - nat }
+    def full? [ +Output |- Bool ] { capacity-remaining 0= }
+
+    def put [ +Output |- Str -- ] {
+        dup num-bytes capacity-remaining > if(
+            flush! dup num-bytes capacity-total >= if(
+                with-data(>size >ptr +file:unsafe:write-bytes! drop),
+                put
+            ),
+
+            dup offset +buffer:str!
+            num-bytes size:+
+        )
+    }
+
+    def put-byte [ Byte +Output -- +Output ] {
+        full? then(flush!)
+        offset +buffer:byte!
+        size:1+
+    }
+
+    def line [ +Output -- +Output ] {
+        Byte.BLF put-byte
+    }
+
+    def put-line [ Str +Output -- +Output ] {
+        put line
+    }
+}

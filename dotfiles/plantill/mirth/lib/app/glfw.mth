@@ -1,0 +1,1013 @@
+||| GLFW bindings. Link with glfw3.
+module app.glfw
+
+import std.prelude
+import std.ctypes
+import app.opengl
+
+||| Nullable pointer to opaque window object.
+struct GLFWwindow {
+	Ptr?
+	--
+	inline def Null [ GLFWwindow ] {
+		Ptr?.Null GLFWwindow
+	}
+}
+
+||| Nullable pointer to opaque cursor object.
+struct GLFWcursor {
+	Ptr?
+	--
+	inline def Null [ GLFWcursor ] {
+		Ptr?.Null GLFWcursor
+	}
+}
+
+||| Nullable pointer to opaque monitor object.
+struct GLFWmonitor {
+	Ptr?
+	--
+	inline def Null [ GLFWmonitor ] {
+		Ptr?.Null GLFWmonitor
+	}
+}
+
+# ||| The function pointer type for window position callbacks.
+# def-type GLFWwindowposfun [ +GLFW window:GLFWwindow |- xpos:CInt ypos:CInt -- ]
+
+# ||| The function pointer type for window size callbacks.
+# def-type GLFWwindowsizefun [ +GLFW window:GLFWwindow |- width:CInt height:CInt -- ]
+
+# ||| The function pointer type for window close callbacks.
+# def-type GLFWwindowclosefun [ +GLFW window:GLFWwindow |- ]
+
+# ||| The function pointer type for window content refresh callbacks.
+# def-type GLFWwindowrefreshfun [ +GLFW window:GLFWwindow |- ]
+
+# ||| The function pointer type for window focus callbacks.
+# def-type GLFWwindowfocusfun [ +GLFW window:GLFWwindow |- focused:CInt -- ]
+
+# ||| The function pointer type for window iconify callbacks.
+# def-type GLFWwindowiconifyfun [ +GLFW window:GLFWwindow |- iconified:CInt -- ]
+
+# ||| The function pointer type for window maximize callbacks.
+# def-type GLFWwindowmaximizefun [ +GLFW window:GLFWwindow |- maximized:CInt -- ]
+
+# ||| The function pointer type for framebuffer size callbacks.
+# def-type GLFWframebuffersizefun [ +GLFW window:GLFWwindow |- width:CInt height:CInt -- ]
+
+# ||| The function pointer type for window content scale callbacks.
+# def-type GLFWwindowcontentscalefun [ +GLFW window:GLFWwindow |- xscale:F32 yscale:F32 -- ]
+
+# ||| The function pointer type for mouse button callbacks.
+# def-type GLFWmousebuttonfun [ +GLFW window:GLFWwindow |- button:CInt action:CInt mods:CInt -- ]
+
+# ||| The function pointer type for cursor position callbacks.
+# def-type GLFWcursorposfun [ +GLFW window:GLFWwindow |- xpos:F64 ypos:F64 -- ]
+
+# ||| The function pointer type for cursor enter/leave callbacks.
+# def-type GLFWcursorenterfun [ +GLFW window:GLFWwindow |- entered:CInt -- ]
+
+# ||| The function pointer type for scroll callbacks.
+# def-type GLFWscrollfun [ +GLFW window:GLFWwindow |- xoffset:F64 yoffset:F64 -- ]
+
+# ||| The function pointer type for keyboard key callbacks.
+# def-type GLFWkeyfun [ +GLFW window:GLFWwindow |- key:CInt scancode:CInt action:CInt mods:CInt -- ]
+
+# ||| The function pointer type for Unicode character callbacks.
+# def-type GLFWcharfun [ +GLFW window:GLFWwindow |- codepoint:CUInt -- ]
+
+# ||| The function pointer type for Unicode character with modifiers callbacks.
+# def-type GLFWcharmodsfun [ +GLFW window:GLFWwindow |- codepoint:CUInt mods:CInt -- ]
+
+# ||| The function pointer type for path drop callbacks.
+# def-type GLFWdropfun [ +GLFW window:GLFWwindow |- path_count:CInt paths:CPtr(CStr) -- ]
+
+# ||| The function pointer type for joystick configuration callbacks.
+# def-type GLFWjoystickfun [ +GLFW jid:CInt |- event:CInt -- ]
+
+# ||| Image data
+# struct GLFWimage {
+#	width: CInt
+#	height: CInt
+#	pixels: CPtr(CUChar)
+# }
+
+# ||| Gamepad input state
+# struct GLFWgamepadstate {
+#   buttons: [CUChar,15]
+# 	axes: [F32,6]
+# }
+
+# ||| Video mode type
+# struct GLFWvidmode {
+# 	width: CInt
+#	height: CInt
+#	redBits: CInt
+#	greenBits: CInt
+#	blueBits: CInt
+#	refreshRate: CInt
+# }
+
+# ||| Gamma ramp
+# struct GLFWgammaramp {
+# 	red: CPtr(CUShort)
+#	green: CPtr(CUShort)
+#	blue: CPtr(CUShort)
+#	size: CUInt
+# }
+
+# Functions that are callable before glfwInit.
+external {
+	||| Initialize the GLFW library.
+	glfwInit [ +World |- +GLFW ]
+
+	||| Sets the specified init hint to the desired value.
+	glfwInitHint [ +World |- hint:CInt value:CInt -- ]
+
+	# ||| Sets the init allocator to the desired value.
+	# glfwInitAllocator [ +World |- ... ]
+
+	# ||| Sets the desirred Vulkan vkGetInstanceProcAddr function.
+	# glfwInitVulkanLoader [ +World |- ... ]
+
+	||| Retreives the version of the GLFW library.
+	glfwGetVersion [ +World |- major:CPtr(CInt) minor:CPtr(CInt) rev:CPtr(CInt) -- ]
+
+	||| Returns a string describing the compile-time configuration.
+	glfwGetVersionString [ +World |- CStr ]
+
+	||| Returns and clears the last error for the calling thread.
+	glfwGetError [ +World |- description:CPtr(CStr) -- CInt ]
+
+	# ||| Sets the callback used for error handling. (Not supported by these bindings.)
+	# glfwSetErrorCallback [ +World |- callback:GLFWerrorfun -- GLFWerrorfun ]
+
+	||| Returns whether the library includes support for the specified platform.
+	glfwPlatformSupported [ +World |- platform:CInt -- CInt ]
+}
+
+||| GLFW context. The <b>*c</b> param is the context used for callbacks.
+struct +GLFW {
+	--
+	external {
+		||| Terminates the GLFW library.
+		glfwTerminate [ +World |- +GLFW -- ]
+
+		||| Makes the context of the specified window current for the calling thread.
+		glfwMakeContextCurrent [ +GLFW window:GLFWwindow |- +GL ]
+
+		||| Returns the window whose context is current on the calling thread.
+		glfwGetCurrentContext [ +GLFW |- -- GLFWwindow ]
+
+		||| Set the swap interval for the current context.
+		glfwSwapInterval [ +GLFW |- interval:CInt -- ]
+
+		||| Returns whether the specified extension is available.
+		glfwExtensionSupported [ +GLFW |- extension:CStr -- ]
+
+		# ||| Returns the address of the specified function for the current context. (Not supported by these bindings.)
+		# glfwGetProcAddress [ +GLFW |- procname:CStr -- [ +GL |- *a -- *b ] ]
+
+		||| Returns the currently selected platform.
+		glfwGetPlatform [ +GLFW |- CInt ]
+
+		||| Resets all window hints to their default values.
+		glfwDefaultWindowHints [ +GLFW |- ]
+
+		||| Sets the specified window hint to the desired value.
+		glfwWindowHint [ +GLFW |- hint:CInt value:CInt -- ]
+
+		||| Sets the specified window hint to the desired value.
+		glfwWindowHintString [ +GLFW |- hint:CInt value:CStr -- ]
+
+		||| Creates a window and its associated context.
+		glfwCreateWindow [ +GLFW |- width:CInt height:CInt title:CStr monitor:GLFWmonitor share:GLFWwindow -- GLFWwindow ]
+
+		||| Destroys the specified window and its context.
+		glfwDestroyWindow [ +GLFW |- +GL window:GLFWwindow -- ]
+
+		||| Checks the closue flag of the specified window.
+		glfwWindowShouldClose [ +GLFW window:GLFWwindow |- CInt ]
+
+		||| Sets the close flag of the specified window.
+		glfwSetWindowShouldClose [ +GLFW window:GLFWwindow |- CInt -- ]
+
+		||| Returns the title of the specified window.
+		glfwGetWindowTitle [ +GLFW window:GLFWwindow |- CStr ]
+
+		||| Set the title of the specified window.
+		glfwSetWindowTitle [ +GLFW window:GLFWwindow |- CStr -- ]
+
+		||| Set the icon for the specified window.
+		# glfwSetWindowIcon [ +GLFW window:GLFWwindow |- count:CInt images:CPtr(CConst(GLFWimage)) -- ]
+		glfwSetWindowIcon [ +GLFW window:GLFWwindow |- count:CInt images:CPtr(CConst(CVoid)) -- ]
+
+		||| Retrieves the position of the content area of the specified window.
+		glfwGetWindowPos [ +GLFW window:GLFWwindow |- xpos:CPtr(CInt) ypos:CPtr(CInt) -- ]
+
+		||| Sets the position of the content area of the specified window.
+		glfwSetWindowPos [ +GLFW window:GLFWwindow |- xpos:CInt ypos:CInt -- ]
+
+		||| Retrieves the size of the content area of the specified window.
+		glfwGetWindowSize [ +GLFW window:GLFWwindow |- width:CPtr(CInt) height:CPtr(CInt) -- ]
+
+		||| Sets the size limits of the specified window.
+		glfwSetWindowSizeLimits [ +GLFW window:GLFWwindow |- minwidth:CInt minheight:CInt maxwidth:CInt maxheight:CInt -- ]
+
+		||| Sets the aspect ratio of the specified window.
+		glfwSetWindowAspectRation [ +GLFW window:GLFWwindow |- numer:CInt denom:CInt -- ]
+
+		||| Sets the size of the content area of the specified window.
+		glfwSetWindowSize [ +GLFW window:GLFWwindow |- width:CInt height:CInt -- ]
+
+		||| Retrieves the size of the framebuffer of the specified window.
+		glfwGetFramebufferSize [ +GLFW window:GLFWwindow |- width:CPtr(CInt) height:CPtr(CInt) -- ]
+
+		||| Retrieves the size of the frame of the window.
+		glfwGetWindowFrameSize [ +GLFW window:GLFWwindow |- left:CPtr(CInt) top:CPtr(CInt) right:CPtr(CInt) bottom:CPtr(CInt) -- ]
+
+		||| Retrieves the content scale for the specified window.
+		glfwGetWindowContentScale [ +GLFW window:GLFWwindow |- xscale:CPtr(F32) yscale:CPtr(F32) -- ]
+
+		||| Returns the opacity of the whole window.
+		glfwGetWindowOpacity [ +GLFW window:GLFWwindow |- F32 ]
+
+		||| Sets the opacity of teh whole window.
+		glfwSetWindowOpacity [ +GLFW window:GLFWwindow |- F32 -- ]
+
+		||| Iconifies the specified window.
+		glfwIconifyWindow [ +GLFW window:GLFWwindow |- ]
+
+		||| Restores the specified window.
+		glfwRestoreWindow [ +GLFW window:GLFWwindow |- ]
+
+		||| Maximizes the specified window.
+		glfwMaximizeWindow [ +GLFW window:GLFWwindow |- ]
+
+		||| Makes the specified window visible.
+		glfwShowWindow [ +GLFW window:GLFWwindow |- ]
+
+		||| Hides the specified window.
+		glfwHideWindow [ +GLFW window:GLFWwindow |- ]
+
+		||| Brings the specified window to front and sets input focus.
+		glfwFocusWindow [ +GLFW window:GLFWwindow |- ]
+
+		||| Requests user attention to the specified window.
+		glfwRequestWindowAttention [ +GLFW window:GLFWwindow |- ]
+
+		||| Returns the monitor that the window uses for full screen mode.
+		glfwGetWindowMonitor [ +GLFW window:GLFWwindow |- GLFWmonitor ]
+
+		||| Sets the mode, monitor, video mode and placement of a window.
+		glfwSetWindowMonitor [ +GLFW window:GLFWwindow |- monitor:GLFWmonitor xpos:CInt ypos:CInt width:CInt height:CInt refreshRate:CInt -- ]
+
+		||| Returns an attribute of the specified window.
+		glfwGetWindowAttrib [ +GLFW window:GLFWwindow |- attrib:CInt -- CInt ]
+
+		||| Sets an attribute of the specified window.
+		glfwSetWindowAttrib [ +GLFW window:GLFWwindow |- attrib:CInt value:CInt -- ]
+
+		||| Sets the user pointer of the specified window.
+		glfwSetWindowUserPointer [ +GLFW window:GLFWwindow |- Ptr -- ]
+
+		||| Returns the user pointer of the specified window.
+		glfwGetWindowUserPointer [ +GLFW window:GLFWwindow |- -- Ptr ]
+
+		# ||| Sets the position callback for the specified window.
+		# glfwSetWindowPosCallback [ +GLFW window:GLFWwindow |- GLFWwindowposfun -- GLFWwindowposfun ]
+
+		# ||| Sets the size callback for the specified window.
+		# glfwSetWindowSizeCallback [ +GLFW window:GLFWwindow |- GLFWwindowsizefun -- GLFWwindowsizefun ]
+
+		# ||| Sets the close callback for the specified window.
+		# glfwSetWindowCloseCallback [ +GLFW window:GLFWwindow |- GLFWwindowclosefun -- GLFWwindowclosefun ]
+
+		# ||| Sets the refresh callback for the specified window.
+		# glfwSetWindowRefreshCallback [ +GLFW window:GLFWwindow |- GLFWwindowrefreshfun -- GLFWwindowrefreshfun ]
+
+		# ||| Sets the focus callback for the specified window.
+		# glfwSetWindowFocusCallback [ +GLFW window:GLFWwindow |- GLFWwindowfocusfun -- GLFWwindowfocusfun ]
+
+		# ||| Sets the iconify callback for the specified window.
+		# glfwSetWindowIconifyCallback [ +GLFW window:GLFWwindow |- GLFWwindowiconifyfun -- GLFWwindowiconifyfun ]
+
+		# ||| Sets the maximize callback for the specified window.
+		# glfwSetWindowMaximizeCallback [ +GLFW window:GLFWwindow |- GLFWwindowmaximizefun -- GLFWwindowmaximizefun ]
+
+		# ||| Sets the framebuffer resize callback for the specified window.
+		# glfwSetFramebufferSizeCallback [ +GLFW window:GLFWwindow |- GLFWframebuffersizefun -- GLFWframebuffersizefun ]
+
+		# ||| Sets the window content scale callback for the specified window.
+		# glfwSetWindowContentScaleCallback [ +GLFW window:GLFWwindow |- GLFWwindowcontentscalefun -- GLFWwindowcontentscalefun ]
+
+		||| Processes all pending events.
+		glfwPollEvents [ +GLFW |- ]
+
+		||| Waits until events queueued and processes them.
+		glfwWaitEvents [ +GLFW |- ]
+
+		||| Waits with timeout until events queueued and processes them.
+		glfwWaitEventsTimeout [ +GLFW |- F64 -- ]
+
+		||| Posts an empty event to the event queue.
+		glfwPostEmptyEvent [ +GLFW |- ]
+
+		||| Swaps the front and back buffers of the specified window.
+		glfwSwapBuffers [ +GLFW window:GLFWwindow |- ]
+
+		||| Returns the value of an input option for the specified window.
+		glfwGetInputMode [ +GLFW window:GLFWwindow |- mode:CInt -- CInt ]
+
+		||| Sets an input option for the specified window.
+		glfwSetInputMode [ +GLFW window:GLFWwindow |- mode:CInt value:CInt -- ]
+
+ 		||| Returns whether raw mouse motion is supported.
+ 		glfwRawMouseMotionSupported [ +GLFW |- CInt ]
+
+ 		||| Returns the layout-specific name of the specified printable key.
+ 		glfwGetKeyName [ +GLFW |- key:CInt scancode:CInt -- CStr ]
+
+ 		||| Returns the platform-specific scancode of the specified key.
+ 		glfwGetKeyScancode [ +GLFW |- key:CInt -- CInt ]
+
+	 	||| Returns the last reported state of a keyboard key for the specified window.
+	 	glfwGetKey [ +GLFW window:GLFWwindow |- key:CInt -- CInt ]
+
+		||| Returns the last reported state of a mouse button for the specified window.
+		glfwGetMouseButton [ +GLFW window:GLFWwindow |- button:CInt -- CInt ]
+
+		||| Retrieves the position of the cursor relative to the content area of the window.
+		glfwGetCursorPos [ +GLFW window:GLFWwindow |- xpos:CPtr(F64) ypos:CPtr(F64) -- ]
+
+		||| Sets the position of the cursor, relative to the content area of the window.
+		glfwSetCursorPos [ +GLFW window:GLFWwindow |- xpos:F64 ypos:F64 -- ]
+
+		# ||| Creates a custom cursor.
+		# glfwCreateCursor [ +GLFW |- image:CPtr(CConst(GLFWimage)) xhot:CInt yhot:CInt -- GLFWCursor ]
+
+		||| Creates a cursor with a standard shape.
+		glfwCreateStandardCursor [ +GLFW |- shape:CInt -- GLFWcursor ]
+
+		||| Destroys a cursor.
+		glfwDestroyCursor [ +GLFW |- GLFWcursor -- ]
+
+		||| Sets the cursor for the window.
+		glfwSetCursor [ +GLFW window:GLFWwindow cursor:GLFWcursor |- ]
+
+		# ||| Sets the key callback.
+		# glfwSetKeyCallback [ +GLFW window:GLFWwindow |- GLFWkeyfun -- GLFWkeyfun ]
+
+		# ||| Sets the Unicode character callback.
+		# glfwSetCharCallback [ +GLFW window:GLFWwindow |- GLFWcharfun -- GLFWcharfun ]
+
+		# ||| Sets the Unicode character with modifiers callback.
+		# glfwSetCharModsCallback [ +GLFW window:GLFWwindow |- GLFWcharmodsfun -- GLFWcharmodsfun ]
+
+		# ||| Sets the mouse button callback.
+		# glfwSetMouseButtonCallback [ +GLFW window:GLFWwindow |- GLFWmousebuttonfun -- GLFWmousebuttonfun ]
+
+		# ||| Sets the cursor position callback.
+		# glfwSetCursorPosCallback [ +GLFW window:GLFWwindow |- GLFWcursorposfun -- GLFWcursorposfun ]
+
+		# ||| Sets the cursor enter/leave callback.
+		# glfwSetCursorEnterCallback [ +GLFW window:GLFWwindow |- GLFWcursorenterfun -- GLFWcursorenterfun ]
+
+		# ||| Sets the scroll callback.
+		# glfwSetScrollCallback [ +GLFW window:GLFWwindow |- GLFWscrollfun -- GLFWscrollfun ]
+
+		# ||| Sets the path drop callback.
+		# glfwSetDropCallback [ +GLFW window:GLFWwindow |- GLFWdropfun -- GLFWdropfun ]
+
+		||| Returns whether the specified joystick is present.
+		glfwJoystickPresent [ +GLFW jid:CInt |- CInt ]
+
+		||| Returns the values of all axes of the specified joystick.
+		glfwGetJoystickAxes [ +GLFW jid:CInt |- count:CPtr(CInt) -- CPtr(CConst(F32)) ]
+
+		||| Returns the state of all buttons of the specified joystick.
+		glfwGetJoystickButtons [ +GLFW jid:CInt |- count:CPtr(CInt) -- CPtr(CConst(CUChar)) ]
+
+		||| Returns the state of all hats of the specified joystick.
+		glfwGetJoystickHats [ +GLFW jid:CInt |- count:CPtr(CInt) -- CPtr(CConst(CUChar)) ]
+
+		||| Returns the name of the specified joystick.
+		glfwGetJoystickName [ +GLFW jid:CInt |- CStr ]
+
+		||| Returns the SDL compatible GUID of the specified joystick.
+		glfwGetJoystickGUID [ +GLFW jid:CInt |- CStr ]
+
+		||| Sets the user pointer of the specified joystick.
+		glfwSetJoystickUserPointer [ +GLFW jid:CInt |- Ptr -- ]
+
+		||| Returns the user pointer of the specified joystick.
+		glfwGetJoystickUserPointer [ +GLFW jid:CInt |- Ptr ]
+
+		||| Returns whether the specified joystick has a gamepad mapping.
+		glfwJoystickIsGamepad [ +GLFW jid:CInt |- CInt ]
+
+		# ||| Sets the joystick configuration callback.
+		# glfwSetJoystickCallback [ +GLFW jid:CInt |- GLFWjoystickfun -- GLFWjoystickfun ]
+
+		||| Adds the specified SDL_GameControllerDB gamepad mappings.
+		glfwUpdateGamepadMappings [ +GLFW |- CStr -- CInt ]
+
+		||| Returns the human-readable gamepad name for the specified joystick.
+		glfwGetGamepadName [ +GLFW jid:CInt |- CStr ]
+
+		# ||| Retrieves the state of the specified joystick remapped as a gamepad.
+		# glfwGetGamepadState [ +GLFW jid:CInt |- CPtr(GLFWgamepadstate) -- CInt ]
+
+		||| Sets the clipboard to the specified string.
+		glfwSetClipboardString [ +GLFW window:GLFWwindow |- CStr -- ]
+
+		||| Returns the contents of the clipboard as a string.
+		glfwGetClipboardString [ +GLFW window:GLFWwindow |- CStr ]
+
+		||| Returns the GLFW time.
+		glfwGetTime [ +GLFW |- F64 ]
+
+		||| Sets the GLFW time.
+		glfwSetTime [ +GLFW |- F64 -- ]
+
+		||| Returns the current value of the raw timer.
+		glfwGetTimerValue [ +GLFW |- U64 ]
+
+		||| Returns the frequence, in Hz, of the raw timer.
+		glfwGetTimerFrequency [ +GLFW |- U64 ]
+
+		||| Returns the currently connected monitors.
+		glfwGetMonitors [ +GLFW |- count:CPtr(CInt) -- CPtr(GLFWmonitor) ]
+
+		||| Returns the primary monitor.
+		glfwGetPrimaryMonitor [ +GLFW |- GLFWmonitor ]
+
+		||| Returns the position of the monitor's viewport on the virtual screen.
+		glfwGetMonitorPos [ +GLFW monitor:GLFWmonitor |- xpos:CPtr(CInt) ypos:CPtr(CInt) -- ]
+
+		||| Retrieves the work area of the monitor.
+		glfwGetMonitorWorkarea [ +GLFW monitor:GLFWmonitor |- xpos:CPtr(CInt) ypos:CPtr(CInt) width:CPtr(CInt) height:CPtr(CInt) -- ]
+
+		||| Returns the physical size of the monitor.
+		glfwGetMonitorPhysicalSize [ +GLFW monitor:GLFWmonitor |- widthMM:CPtr(CInt) heightMM:CPtr(CInt) -- ]
+
+		||| Retrieves the content scale for the specified monitor.
+		glfwGetMonitorContentScale [ +GLFW monitor:GLFWmonitor |- xscale:CPtr(F32) yscale:CPtr(F32) -- ]
+
+		||| Returns the name of the specified monitor.
+		glfwGetMonitorName [ +GLFW monitor:GLFWmonitor |- CStr ]
+
+		||| Sets the user pointer of the specified monitor.
+		glfwSetMonitorUserPointer [ +GLFW monitor:GLFWmonitor |- Ptr -- ]
+
+		||| Returns the user pointer of the specified monitor.
+		glfwGetMonitorUserPointer [ +GLFW monitor:GLFWmonitor |- Ptr ]
+
+		# ||| Sets the monitor configuration callback.
+		# glfwSetMonitorCallback [ +GLFW |- GLFWmonitorfun -- GLFWmonitorfun ]
+
+		# ||| Returns the available video modes for the specified monitor.
+		# glfwGetVideoModes [ +GLFW monitor:GLFWmonitor |- count:CPtr(CInt) -- CPtr(CConst(GLFWvidmode)) ]
+
+		# ||| Returns the current mode of the specified monitor.
+		# glfwGetVideoMode [ +GLFW monitor:GLFWmonitor |- CPtr(CConst(GLFWvidmode)) ]
+
+		||| Generates a gamma ramp and sets it for the specified monitor.
+		glfwSetGamma [ +GLFW monitor:GLFWmonitor |- F32 -- ]
+
+		# ||| Returns the current gamma ramp for the specified monitor.
+		# glfwGetGammaRamp [ +GLFW monitor:GLFWmonitor |- CPtr(CConst(GLFWgammaramp)) ]
+
+		# ||| Sets the current gamma ramp for the specified monitor.
+		# glfwSetGammaRamp [ +GLFW monitor:GLFWmonitor |- CPtr(CConst(GLFWgammaramp)) --- ]
+	}
+}
+
+||| One.
+inline def GLFW_TRUE [ CInt ] { 1 cint }
+
+||| Zero.
+inline def GLFW_FALSE [ CInt ] { 0 cint }
+
+inline def GLFW_HAT_CENTERED [ CInt ] { 0 cint }
+inline def GLFW_HAT_UP [ CInt ] { 1 cint }
+inline def GLFW_HAT_RIGHT [ CInt ] { 2 cint }
+inline def GLFW_HAT_DOWN [ CInt ] { 4 cint }
+inline def GLFW_HAT_LEFT [ CInt ] { 8 cint }
+inline def GLFW_HAT_RIGHT_UP [ CInt ] { GLFW_HAT_RIGHT GLFW_HAT_UP or }
+inline def GLFW_HAT_RIGHT_DOWN [ CInt ] { GLFW_HAT_RIGHT GLFW_HAT_DOWN or }
+inline def GLFW_HAT_LEFT_UP [ CInt ] { GLFW_HAT_LEFT GLFW_HAT_UP or }
+inline def GLFW_HAT_LEFT_DOWN [ CInt ] { GLFW_HAT_LEFT GLFW_HAT_DOWN or }
+
+inline def GLFW_KEY_UNKNOWN  [ CInt ] { -1 cint }
+inline def GLFW_KEY_SPACE [ CInt ] { 32 cint }
+inline def GLFW_KEY_APOSTROPHE [ CInt ] { 39 cint } # '
+inline def GLFW_KEY_COMMA [ CInt ] { 44 cint } # ,
+inline def GLFW_KEY_MINUS [ CInt ] { 45 cint } # -
+inline def GLFW_KEY_PERIOD [ CInt ] { 46 cint } # .
+inline def GLFW_KEY_SLASH [ CInt ] { 47 cint } # /
+inline def GLFW_KEY_0 [ CInt ] { 48 cint }
+inline def GLFW_KEY_1 [ CInt ] { 49 cint }
+inline def GLFW_KEY_2 [ CInt ] { 50 cint }
+inline def GLFW_KEY_3 [ CInt ] { 51 cint }
+inline def GLFW_KEY_4 [ CInt ] { 52 cint }
+inline def GLFW_KEY_5 [ CInt ] { 53 cint }
+inline def GLFW_KEY_6 [ CInt ] { 54 cint }
+inline def GLFW_KEY_7 [ CInt ] { 55 cint }
+inline def GLFW_KEY_8 [ CInt ] { 56 cint }
+inline def GLFW_KEY_9 [ CInt ] { 57 cint }
+inline def GLFW_KEY_SEMICOLON [ CInt ] { 59 cint } # ;
+inline def GLFW_KEY_EQUAL [ CInt ] { 61 cint } # =
+inline def GLFW_KEY_A [ CInt ] { 65 cint }
+inline def GLFW_KEY_B [ CInt ] { 66 cint }
+inline def GLFW_KEY_C [ CInt ] { 67 cint }
+inline def GLFW_KEY_D [ CInt ] { 68 cint }
+inline def GLFW_KEY_E [ CInt ] { 69 cint }
+inline def GLFW_KEY_F [ CInt ] { 70 cint }
+inline def GLFW_KEY_G [ CInt ] { 71 cint }
+inline def GLFW_KEY_H [ CInt ] { 72 cint }
+inline def GLFW_KEY_I [ CInt ] { 73 cint }
+inline def GLFW_KEY_J [ CInt ] { 74 cint }
+inline def GLFW_KEY_K [ CInt ] { 75 cint }
+inline def GLFW_KEY_L [ CInt ] { 76 cint }
+inline def GLFW_KEY_M [ CInt ] { 77 cint }
+inline def GLFW_KEY_N [ CInt ] { 78 cint }
+inline def GLFW_KEY_O [ CInt ] { 79 cint }
+inline def GLFW_KEY_P [ CInt ] { 80 cint }
+inline def GLFW_KEY_Q [ CInt ] { 81 cint }
+inline def GLFW_KEY_R [ CInt ] { 82 cint }
+inline def GLFW_KEY_S [ CInt ] { 83 cint }
+inline def GLFW_KEY_T [ CInt ] { 84 cint }
+inline def GLFW_KEY_U [ CInt ] { 85 cint }
+inline def GLFW_KEY_V [ CInt ] { 86 cint }
+inline def GLFW_KEY_W [ CInt ] { 87 cint }
+inline def GLFW_KEY_X [ CInt ] { 88 cint }
+inline def GLFW_KEY_Y [ CInt ] { 89 cint }
+inline def GLFW_KEY_Z [ CInt ] { 90 cint }
+inline def GLFW_KEY_LEFT_BRACKET [ CInt ] { 91 cint } # [
+inline def GLFW_KEY_BACKSLASH [ CInt ] { 92 cint } # \
+inline def GLFW_KEY_RIGHT_BRACKET [ CInt ] { 93 cint } # ]
+inline def GLFW_KEY_GRAVE_ACCENT [ CInt ] { 96 cint } # `
+inline def GLFW_KEY_WORLD_1 [ CInt ] { 161 cint } # non-US #1
+inline def GLFW_KEY_WORLD_2 [ CInt ] { 162 cint } # non-US #2
+inline def GLFW_KEY_ESCAPE [ CInt ] { 256 cint }
+inline def GLFW_KEY_ENTER [ CInt ] { 257 cint }
+inline def GLFW_KEY_TAB [ CInt ] { 258 cint }
+inline def GLFW_KEY_BACKSPACE [ CInt ] { 259 cint }
+inline def GLFW_KEY_INSERT [ CInt ] { 260 cint }
+inline def GLFW_KEY_DELETE [ CInt ] { 261 cint }
+inline def GLFW_KEY_RIGHT [ CInt ] { 262 cint }
+inline def GLFW_KEY_LEFT [ CInt ] { 263 cint }
+inline def GLFW_KEY_DOWN [ CInt ] { 264 cint }
+inline def GLFW_KEY_UP [ CInt ] { 265 cint }
+inline def GLFW_KEY_PAGE_UP [ CInt ] { 266 cint }
+inline def GLFW_KEY_PAGE_DOWN [ CInt ] { 267 cint }
+inline def GLFW_KEY_HOME [ CInt ] { 268 cint }
+inline def GLFW_KEY_END [ CInt ] { 269 cint }
+inline def GLFW_KEY_CAPS_LOCK [ CInt ] { 280 cint }
+inline def GLFW_KEY_SCROLL_LOCK [ CInt ] { 281 cint }
+inline def GLFW_KEY_NUM_LOCK [ CInt ] { 282 cint }
+inline def GLFW_KEY_PRINT_SCREEN [ CInt ] { 283 cint }
+inline def GLFW_KEY_PAUSE [ CInt ] { 284 cint }
+inline def GLFW_KEY_F1 [ CInt ] { 290 cint }
+inline def GLFW_KEY_F2 [ CInt ] { 291 cint }
+inline def GLFW_KEY_F3 [ CInt ] { 292 cint }
+inline def GLFW_KEY_F4 [ CInt ] { 293 cint }
+inline def GLFW_KEY_F5 [ CInt ] { 294 cint }
+inline def GLFW_KEY_F6 [ CInt ] { 295 cint }
+inline def GLFW_KEY_F7 [ CInt ] { 296 cint }
+inline def GLFW_KEY_F8 [ CInt ] { 297 cint }
+inline def GLFW_KEY_F9 [ CInt ] { 298 cint }
+inline def GLFW_KEY_F10 [ CInt ] { 299 cint }
+inline def GLFW_KEY_F11 [ CInt ] { 300 cint }
+inline def GLFW_KEY_F12 [ CInt ] { 301 cint }
+inline def GLFW_KEY_F13 [ CInt ] { 302 cint }
+inline def GLFW_KEY_F14 [ CInt ] { 303 cint }
+inline def GLFW_KEY_F15 [ CInt ] { 304 cint }
+inline def GLFW_KEY_F16 [ CInt ] { 305 cint }
+inline def GLFW_KEY_F17 [ CInt ] { 306 cint }
+inline def GLFW_KEY_F18 [ CInt ] { 307 cint }
+inline def GLFW_KEY_F19 [ CInt ] { 308 cint }
+inline def GLFW_KEY_F20 [ CInt ] { 309 cint }
+inline def GLFW_KEY_F21 [ CInt ] { 310 cint }
+inline def GLFW_KEY_F22 [ CInt ] { 311 cint }
+inline def GLFW_KEY_F23 [ CInt ] { 312 cint }
+inline def GLFW_KEY_F24 [ CInt ] { 313 cint }
+inline def GLFW_KEY_F25 [ CInt ] { 314 cint }
+inline def GLFW_KEY_KP_0 [ CInt ] { 320 cint }
+inline def GLFW_KEY_KP_1 [ CInt ] { 321 cint }
+inline def GLFW_KEY_KP_2 [ CInt ] { 322 cint }
+inline def GLFW_KEY_KP_3 [ CInt ] { 323 cint }
+inline def GLFW_KEY_KP_4 [ CInt ] { 324 cint }
+inline def GLFW_KEY_KP_5 [ CInt ] { 325 cint }
+inline def GLFW_KEY_KP_6 [ CInt ] { 326 cint }
+inline def GLFW_KEY_KP_7 [ CInt ] { 327 cint }
+inline def GLFW_KEY_KP_8 [ CInt ] { 328 cint }
+inline def GLFW_KEY_KP_9 [ CInt ] { 329 cint }
+inline def GLFW_KEY_KP_DECIMAL [ CInt ] { 330 cint }
+inline def GLFW_KEY_KP_DIVIDE [ CInt ] { 331 cint }
+inline def GLFW_KEY_KP_MULTIPLY [ CInt ] { 332 cint }
+inline def GLFW_KEY_KP_SUBTRACT [ CInt ] { 333 cint }
+inline def GLFW_KEY_KP_ADD [ CInt ] { 334 cint }
+inline def GLFW_KEY_KP_ENTER [ CInt ] { 335 cint }
+inline def GLFW_KEY_KP_EQUAL [ CInt ] { 336 cint }
+inline def GLFW_KEY_LEFT_SHIFT [ CInt ] { 340 cint }
+inline def GLFW_KEY_LEFT_CONTROL [ CInt ] { 341 cint }
+inline def GLFW_KEY_LEFT_ALT [ CInt ] { 342 cint }
+inline def GLFW_KEY_LEFT_SUPER [ CInt ] { 343 cint }
+inline def GLFW_KEY_RIGHT_SHIFT [ CInt ] { 344 cint }
+inline def GLFW_KEY_RIGHT_CONTROL [ CInt ] { 345 cint }
+inline def GLFW_KEY_RIGHT_ALT [ CInt ] { 346 cint }
+inline def GLFW_KEY_RIGHT_SUPER [ CInt ] { 347 cint }
+inline def GLFW_KEY_MENU [ CInt ] { 348 cint }
+inline def GLFW_KEY_LAST [ CInt ] { GLFW_KEY_MENU }
+
+||| If this bit is set one or more Shift keys were held down.
+inline def GLFW_MOD_SHIFT [ CInt ] { 0x0001 cint }
+
+||| If this bit is set one or more Control keys were held down.
+inline def GLFW_MOD_CONTROL [ CInt ] { 0x0002 cint }
+
+||| If this bit is set one or more Alt keys were held down.
+inline def GLFW_MOD_ALT [ CInt ] { 0x0004 cint }
+
+||| If this bit is set one or more Super keys were held down.
+inline def GLFW_MOD_SUPER [ CInt ] { 0x0008 cint }
+
+||| If this bit is set the Caps Lock key is enabled.
+inline def GLFW_MOD_CAPS_LOCK [ CInt ] { 0x0010 cint }
+
+||| If this bit is set the Num Lock key is enabled.
+inline def GLFW_MOD_NUM_LOCK [ CInt ] { 0x0020 cint }
+
+inline def GLFW_MOUSE_BUTTON_1 [ CInt ] { 0 cint }
+inline def GLFW_MOUSE_BUTTON_2 [ CInt ] { 1 cint }
+inline def GLFW_MOUSE_BUTTON_3 [ CInt ] { 2 cint }
+inline def GLFW_MOUSE_BUTTON_4 [ CInt ] { 3 cint }
+inline def GLFW_MOUSE_BUTTON_5 [ CInt ] { 4 cint }
+inline def GLFW_MOUSE_BUTTON_6 [ CInt ] { 5 cint }
+inline def GLFW_MOUSE_BUTTON_7 [ CInt ] { 6 cint }
+inline def GLFW_MOUSE_BUTTON_8 [ CInt ] { 7 cint }
+inline def GLFW_MOUSE_BUTTON_LEFT [ CInt ] { GLFW_MOUSE_BUTTON_1 }
+inline def GLFW_MOUSE_BUTTON_RIGHT [ CInt ] { GLFW_MOUSE_BUTTON_2 }
+inline def GLFW_MOUSE_BUTTON_MIDDLE [ CInt ] { GLFW_MOUSE_BUTTON_3 }
+inline def GLFW_MOUSE_BUTTON_LAST [ CInt ] { GLFW_MOUSE_BUTTON_8 }
+
+inline def GLFW_JOYSTICK_1 [ CInt ] { 0 cint }
+inline def GLFW_JOYSTICK_2 [ CInt ] { 1 cint }
+inline def GLFW_JOYSTICK_3 [ CInt ] { 2 cint }
+inline def GLFW_JOYSTICK_4 [ CInt ] { 3 cint }
+inline def GLFW_JOYSTICK_5 [ CInt ] { 4 cint }
+inline def GLFW_JOYSTICK_6 [ CInt ] { 5 cint }
+inline def GLFW_JOYSTICK_7 [ CInt ] { 6 cint }
+inline def GLFW_JOYSTICK_8 [ CInt ] { 7 cint }
+inline def GLFW_JOYSTICK_9 [ CInt ] { 8 cint }
+inline def GLFW_JOYSTICK_10 [ CInt ] { 9 cint }
+inline def GLFW_JOYSTICK_11 [ CInt ] { 10 cint }
+inline def GLFW_JOYSTICK_12 [ CInt ] { 11 cint }
+inline def GLFW_JOYSTICK_13 [ CInt ] { 12 cint }
+inline def GLFW_JOYSTICK_14 [ CInt ] { 13 cint }
+inline def GLFW_JOYSTICK_15 [ CInt ] { 14 cint }
+inline def GLFW_JOYSTICK_16 [ CInt ] { 15 cint }
+inline def GLFW_JOYSTICK_LAST [ CInt ] { GLFW_JOYSTICK_16 }
+
+inline def GLFW_GAMEPAD_BUTTON_A [ CInt ] { 0 cint }
+inline def GLFW_GAMEPAD_BUTTON_B [ CInt ] { 1 cint }
+inline def GLFW_GAMEPAD_BUTTON_X [ CInt ] { 2 cint }
+inline def GLFW_GAMEPAD_BUTTON_Y [ CInt ] { 3 cint }
+inline def GLFW_GAMEPAD_BUTTON_LEFT_BUMPER [ CInt ] { 4 cint }
+inline def GLFW_GAMEPAD_BUTTON_RIGHT_BUMPER [ CInt ] { 5 cint }
+inline def GLFW_GAMEPAD_BUTTON_BACK [ CInt ] { 6 cint }
+inline def GLFW_GAMEPAD_BUTTON_START [ CInt ] { 7 cint }
+inline def GLFW_GAMEPAD_BUTTON_GUIDE [ CInt ] { 8 cint }
+inline def GLFW_GAMEPAD_BUTTON_LEFT_THUMB [ CInt ] { 9 cint }
+inline def GLFW_GAMEPAD_BUTTON_RIGHT_THUMB [ CInt ] { 10 cint }
+inline def GLFW_GAMEPAD_BUTTON_DPAD_UP [ CInt ] { 11 cint }
+inline def GLFW_GAMEPAD_BUTTON_DPAD_RIGHT [ CInt ] { 12 cint }
+inline def GLFW_GAMEPAD_BUTTON_DPAD_DOWN [ CInt ] { 13 cint }
+inline def GLFW_GAMEPAD_BUTTON_DPAD_LEFT [ CInt ] { 14 cint }
+inline def GLFW_GAMEPAD_BUTTON_CROSS [ CInt ] { GLFW_GAMEPAD_BUTTON_A }
+inline def GLFW_GAMEPAD_BUTTON_CIRCLE [ CInt ] { GLFW_GAMEPAD_BUTTON_B }
+inline def GLFW_GAMEPAD_BUTTON_SQUARE [ CInt ] { GLFW_GAMEPAD_BUTTON_X }
+inline def GLFW_GAMEPAD_BUTTON_TRIANGLE [ CInt ] { GLFW_GAMEPAD_BUTTON_Y }
+inline def GLFW_GAMEPAD_BUTTON_LAST [ CInt ] { GLFW_GAMEPAD_BUTTON_DPAD_LEFT }
+
+inline def GLFW_GAMEPAD_AXIS_LEFT_X [ CInt ] { 0 cint }
+inline def GLFW_GAMEPAD_AXIS_LEFT_Y [ CInt ] { 1 cint }
+inline def GLFW_GAMEPAD_AXIS_RIGHT_X [ CInt ] { 2 cint }
+inline def GLFW_GAMEPAD_AXIS_RIGHT_Y [ CInt ] { 3 cint }
+inline def GLFW_GAMEPAD_AXIS_LEFT_TRIGGER [ CInt ] { 4 cint }
+inline def GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER [ CInt ] { 5 cint }
+inline def GLFW_GAMEPAD_AXIS_LAST [ CInt ] { GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER }
+
+||| No error has occurred.
+inline def GLFW_NO_ERROR [ CInt ] { 0 cint }
+
+||| GLFW has not been initialized.
+inline def GLFW_NOT_INITIALIZED [ CInt ] { 0x00010001 cint }
+
+||| No context is current for this thread.
+inline def GLFW_NO_CURRENT_CONTEXT [ CInt ] { 0x00010002 cint }
+
+||| One of the arguments to the function was an invalid enum value.
+inline def GLFW_INVALID_ENUM [ CInt ] { 0x00010003 cint }
+
+||| One of the arguments to the function was an invalid value.
+inline def GLFW_INVALID_VALUE [ CInt ] { 0x00010004 cint }
+
+||| A memory allocation failed.
+inline def GLFW_OUT_OF_MEMORY [ CInt ] { 0x00010005 cint }
+
+||| GLFW could not find support for the requested API on the system.
+inline def GLFW_API_UNAVAILABLE [ CInt ] { 0x00010006 cint }
+
+||| The requested OpenGL or OpenGL ES version is not available.
+inline def GLFW_VERSION_UNAVAILABLE [ CInt ] { 0x00010007 cint }
+
+||| A platform-specific error occurred that does not match any of the more specific categories.
+inline def GLFW_PLATFORM_ERROR [ CInt ] { 0x00010008 cint }
+
+||| The requested format is not supported or available.
+inline def GLFW_FORMAT_UNAVAILABLE [ CInt ] { 0x00010009 cint }
+
+||| The specified window does not have an OpenGL or OpenGL ES context.
+inline def GLFW_NO_WINDOW_CONTEXT [ CInt ] { 0x0001000A cint }
+
+||| The specified cursor shape is not available.
+inline def GLFW_CURSOR_UNAVAILABLE [ CInt ] { 0x0001000B cint }
+
+||| The requested feature is not provided by the platform.
+inline def GLFW_FEATURE_UNAVAILABLE [ CInt ] { 0x0001000C cint }
+
+||| THe requested feature is not implemented for the platform.
+inline def GLFW_FEATURE_UNIMPLEMENTED [ CInt ] { 0x0001000D cint }
+
+||| Platform unavailable or no matching platform was found.
+inline def GLFW_PLATFORM_UNAVAILABLE [ CInt ] { 0x0001000E cint }
+
+||| Input focus window hint and attribute.
+inline def GLFW_FOCUSED [ CInt ] { 0x00020001 cint }
+
+||| Window iconification window attribute.
+inline def GLFW_ICONIFIED [ CInt ] { 0x00020002 cint }
+
+||| Window resize-ability window hint and attribute.
+inline def GLFW_RESIZABLE [ CInt ] { 0x00020003 cint }
+
+||| Window visibility window hint and attribute.
+inline def GLFW_VISIBLE [ CInt ] { 0x00020004 cint }
+
+||| Window decoration window hint and attribute.
+inline def GLFW_DECORATED [ CInt ] { 0x00020005 cint }
+
+||| Window auto-iconification window hint and attribute.
+inline def GLFW_AUTO_ICONIFY [ CInt ] { 0x00020006 cint }
+
+||| Window floating (always on top) window hint and attribute.
+inline def GLFW_FLOATING [ CInt ] { 0x00020007 cint }
+
+||| Window maximization window hint and attribute.
+inline def GLFW_MAXIMIZED [ CInt ] { 0x00020008 cint }
+
+||| Cursor centering window hint.
+inline def GLFW_CENTER_CURSOR [ CInt ] { 0x00020009 cint }
+
+||| Window tframebuffer transparency hint and attribute.
+inline def GLFW_TRANSPARENT_FRAMEBUFFER [ CInt ] { 0x0002000A cint }
+
+||| Mouse cursor hover window attribute.
+inline def GLFW_HOVERED [ CInt ] { 0x0002000B cint }
+
+||| Input focus on calling show window hint and attribute.
+inline def GLFW_FOCUS_ON_SHOW [ CInt ] { 0x0002000C cint }
+
+||| Mouse input transparency window hint and attribute.
+inline def GLFW_MOUSE_PASSTHROUGH [ CInt ] { 0x0002000D cint }
+
+||| Initial position x-coordinate window hint.
+inline def GLFW_POSITION_X [ CInt ] { 0x0002000E cint }
+
+||| Initial position y-coordinate window hint.
+inline def GLFW_POSITION_Y [ CInt ] { 0x0002000F cint }
+
+||| Framebuffer bit depth hint.
+inline def GLFW_RED_BITS [ CInt ] { 0x00021001 cint }
+
+||| Framebuffer bit depth hint.
+inline def GLFW_GREEN_BITS [ CInt ] { 0x00021002 cint }
+
+||| Framebuffer bit depth hint.
+inline def GLFW_BLUE_BITS [ CInt ] { 0x00021003 cint }
+
+||| Framebuffer bit depth hint.
+inline def GLFW_ALPHA_BITS [ CInt ] { 0x00021004 cint }
+
+||| Framebuffer bit depth hint.
+inline def GLFW_DEPTH_BITS [ CInt ] { 0x00021005 cint }
+
+||| Framebuffer bit depth hint.
+inline def GLFW_STENCIL_BITS [ CInt ] { 0x00021006 cint }
+
+||| Framebuffer bit depth hint.
+inline def GLFW_ACCUM_RED_BITS [ CInt ] { 0x00021007 cint }
+
+||| Framebuffer bit depth hint.
+inline def GLFW_ACCUM_GREEN_BITS [ CInt ] { 0x00021008 cint }
+
+||| Framebuffer bit depth hint.
+inline def GLFW_ACCUM_BLUE_BITS [ CInt ] { 0x00021009 cint }
+
+||| Framebuffer bit depth hint.
+inline def GLFW_ACCUM_ALPHA_BITS [ CInt ] { 0x0002100A cint }
+
+||| Framebuffer auxiliary buffer hint.
+inline def GLFW_AUX_BUFFERS [ CInt ] { 0x0002100B cint }
+
+||| OpenGL stereoscopic rendering hint.
+inline def GLFW_STEREO [ CInt ] { 0x0002100C cint }
+
+||| Framebuffer MSAA samples hint.
+inline def GLFW_SAMPLES [ CInt ] { 0x0002100D cint }
+
+||| Framebuffer sRGB hint.
+inline def GLFW_SRGB_CAPABLE [ CInt ] { 0x0002100E cint }
+
+||| Monitor refresh rate hint.
+inline def GLFW_REFRESH_RATE [ CInt ] { 0x0002100F cint }
+
+||| Framebuffer double buffering hint and attribute.
+inline def GLFW_DOUBLEBUFFER [ CInt ] { 0x00021010 cint }
+
+||| Context client API hint and attribute.
+inline def GLFW_CLIENT_API [ CInt ] { 0x00022001 cint }
+
+||| Context client API major version hint and attribute.
+inline def GLFW_CONTEXT_VERSION_MAJOR [ CInt ] { 0x00022002 cint }
+
+||| Context client API minor version hint and attribute.
+inline def GLFW_CONTEXT_VERSION_MINOR [ CInt ] { 0x00022003 cint }
+
+||| Context client API revision number attribute.
+inline def GLFW_CONTEXT_REVISION [ CInt ] { 0x00022004 cint }
+
+||| Context robustness hint and attribute.
+inline def GLFW_CONTEXT_ROBUSTNESS [ CInt ] { 0x00022005 cint }
+
+||| OpenGL forward-compatibility hint and attribute.
+inline def GLFW_OPENGL_FORWARD_COMPAT [ CInt ] { 0x00022006 cint }
+
+||| Debug mode context hint and attribute.
+inline def GLFW_CONTEXT_DEBUG [ CInt ] { 0x00022007 cint }
+
+||| Legacy name for compatibility.
+inline def GLFW_OPENGL_DEBUG_CONTEXT [ CInt ] { GLFW_CONTEXT_DEBUG }
+
+||| OpenGL profile hint and attribute.
+inline def GLFW_OPENGL_PROFILE [ CInt ] { 0x00022008 cint }
+
+||| Context flush-on-release hint and attribute.
+inline def GLFW_CONTEXT_RELEASE_BEHAVIOR [ CInt ] { 0x00022009  cint }
+
+||| Context error suppression hint and attribute.
+inline def GLFW_CONTEXT_NO_ERROR [ CInt ] { 0x0002200A cint }
+
+||| Context creation API hint and attribute.
+inline def GLFW_CONTEXT_CREATION_API [ CInt ] { 0x0002200B cint }
+
+||| Window content area scaling window window hint.
+inline def GLFW_SCALE_TO_MONITOR [ CInt ] { 0x0002200C cint }
+
+||| Window framebuffer scaling window hint.
+inline def GLFW_SCALE_FRAMEBUFFER [ CInt ] { 0x0002200D cint }
+
+||| Legacy name for compatibility.
+inline def GLFW_COCOA_RETINA_FRAMEBUFFER [ CInt ] { 0x00023001 cint }
+
+||| macOS specific window hint.
+inline def GLFW_COCOA_FRAME_NAME [ CInt ] { 0x00023002 cint }
+
+||| macOS specific window hint.
+inline def GLFW_COCOA_GRAPHICS_SWITCHING [ CInt ] { 0x00023003 cint }
+
+||| X11 specific window hint.
+inline def GLFW_X11_CLASS_NAME [ CInt ] { 0x00024001 cint }
+
+||| X11 specific window hint.
+inline def GLFW_X11_INSTANCE_NAME [ CInt ] { 0x00024002 cint }
+
+inline def GLFW_WIN32_KEYBOARD_MENU [ CInt ] { 0x00025001 cint }
+
+||| Win32 specific window hint.
+inline def GLFW_WIN32_SHOWDEFAULT [ CInt ] { 0x00025002 cint }
+
+||| Wayland specific window hint.
+inline def GLFW_WAYLAND_APP_ID [ CInt ] { 0x00026001 cint }
+
+inline def GLFW_NO_API [ CInt ] { 0 cint }
+inline def GLFW_NO_ROBUSTNESS [ CInt ] { 0 cint }
+inline def GLFW_NO_RESET_NOTIFICATION [ CInt ] { 0x00031001 cint }
+inline def GLFW_LOSE_CONTEXT_ON_RESET [ CInt ] { 0x00031002 cint }
+inline def GLFW_OPENGL_ANY_PROFILE [ CInt ] { 0 cint }
+inline def GLFW_OPENGL_CORE_PROFILE [ CInt ] { 0x00032001 cint }
+inline def GLFW_OPENGL_COMPAT_PROFILE [ CInt ] { 0x00032002 cint }
+
+inline def GLFW_CURSOR [ CInt ] { 0x00033001 cint }
+inline def GLFW_STICKY_KEYS [ CInt ] { 0x00033002 cint }
+inline def GLFW_STICKY_MOUSE_BUTTONS [ CInt ] { 0x00033003 cint }
+inline def GLFW_LOCK_KEY_MODS [ CInt ] { 0x00033004 cint }
+inline def GLFW_RAW_MOUSE_MOTION [ CInt ] { 0x00033005 cint }
+inline def GLFW_CURSOR_NORMAL [ CInt ] { 0x00034001 cint }
+inline def GLFW_CURSOR_HIDDEN [ CInt ] { 0x00034002 cint }
+inline def GLFW_CURSOR_DISABLED [ CInt ] { 0x00034003 cint }
+inline def GLFW_CURSOR_CAPTURED [ CInt ] { 0x00034004 cint }
+inline def GLFW_ANY_RELEASE_BEHAVIOR [ CInt ] { 0 cint }
+inline def GLFW_RELEASE_BEHAVIOR_FLUSH [ CInt ] { 0x00035001 cint }
+inline def GLFW_RELEASE_BEHAVIOR_NONE [ CInt ] { 0x00035002 cint }
+inline def GLFW_NATIVE_CONTEXT_API [ CInt ] { 0x00036001 cint }
+inline def GLFW_EGL_CONTEXT_API [ CInt ] { 0x00036002 cint }
+inline def GLFW_OSMESA_CONTEXT_API [ CInt ] { 0x00036003 cint }
+inline def GLFW_ANGLE_PLATFORM_TYPE_NONE [ CInt ] { 0x00037001 cint }
+inline def GLFW_ANGLE_PLATFORM_TYPE_OPENGL [ CInt ] { 0x00037002 cint }
+inline def GLFW_ANGLE_PLATFORM_TYPE_OPENGLES [ CInt ] { 0x00037003 cint }
+inline def GLFW_ANGLE_PLATFORM_TYPE_D3D9 [ CInt ] { 0x00037004 cint }
+inline def GLFW_ANGLE_PLATFORM_TYPE_D3D11 [ CInt ] { 0x00037005 cint }
+inline def GLFW_ANGLE_PLATFORM_TYPE_VULKAN [ CInt ] { 0x00037007 cint }
+inline def GLFW_ANGLE_PLATFORM_TYPE_METAL [ CInt ] { 0x00037008 cint }
+inline def GLFW_WAYLAND_PREFER_LIBDECOR [ CInt ] { 0x00038001 cint }
+inline def GLFW_WAYLAND_DISABLE_LIBDECOR [ CInt ] { 0x00038002 cint }
+inline def GLFW_ANY_POSITION [ CInt ] { 0x80000000 cint }
+
+||| The regular arrow cursor shape.
+inline def GLFW_ARROW_CURSOR [ CInt ] { 0x00036001 cint }
+
+||| The text input I-beam cursor shape.
+inline def GLFW_IBEAM_CURSOR [ CInt ] { 0x00036002 cint }
+
+||| The crosshair cursor shape.
+inline def GLFW_CROSSHAIR_CURSOR [ CInt ] { 0x00036003 cint }
+
+||| The pointing hand cursor shape.
+inline def GLFW_POINTING_HAND_CURSOR [ CInt ] { 0x00036004 cint }
+
+||| The horizontal resize/move arrow shape.
+inline def GLFW_RESIZE_EW_CURSOR [ CInt ] { 0x00036005 cint }
+
+||| The vertical resize/move arrow shape.
+inline def GLFW_RESIZE_NS_CURSOR [ CInt ] { 0x00036006 cint }
+
+||| The top-left to bottom-right diagonal resize/move arrow shape.
+inline def GLFW_RESIZE_NWSE_CURSOR [ CInt ] { 0x00036007 cint }
+
+||| The top-right to bottom-left diagonal resize/move arrow shape.
+inline def GLFW_RESIZE_NESW_CURSOR [ CInt ] { 0x00036008 cint }
+
+||| The omni-directional resize/move cursor shape.
+inline def GLFW_RESIZE_ALL_CURSOR [ CInt ] { 0x00036009 cint }
+
+||| The operation-not-allowed shape.
+inline def GLFW_NOT_ALLOWED_CURSOR [ CInt ] { 0x0003600A cint }
+
+||| Legacy name for compatibility.
+inline def GLFW_HRESIZE_CURSOR [ CInt ] { GLFW_RESIZE_EW_CURSOR }
+
+||| Legacy name for compatibility.
+inline def GLFW_VRESIZE_CURSOR [ CInt ] { GLFW_RESIZE_NS_CURSOR }
+
+||| Legacy name for compatibility.
+inline def GLFW_HAND_CURSOR [ CInt ] { GLFW_POINTING_HAND_CURSOR }
+
+inline def GLFW_CONNECTED [ CInt ] { 0x00040001 cint }
+inline def GLFW_DISCONNECTED [ CInt ] { 0x00040002 cint }
+
+||| Joystick hat buttons init hint.
+inline def GLFW_JOYSTICK_HAT_BUTTONS [ CInt ] { 0x00050001 cint }
+
+||| ANGLE rendereng backend init hint.
+inline def GLFW_ANGLE_PLATFORM_TYPE [ CInt ] { 0x00050002 cint }
+
+||| Platform selection init hint.
+inline def GLFW_PLATFORM [ CInt ] { 0x00050003 cint }
+
+||| macOS specific init hint.
+inline def GLFW_COCOA_CHDIR_RESOURCES [ CInt ] { 0x00051001 cint }
+
+||| macOS specific init hint.
+inline def GLFW_COCOA_MENUBAR [ CInt ] { 0x00051002 cint }
+
+||| X11 specific init hint.
+inline def GLFW_X11_XCB_VULKAN_SURFACE [ CInt ] { 0x00052001 cint }
+
+||| Wayland specific init hint.
+inline def GLFW_WAYLAND_LIBDECOR [ CInt ] { 0x00053001 cint }
+
+||| Hint value that enables automatic platform selection.
+inline def GLFW_ANY_PLATFORM [ CInt ] { 0x00060000 cint }
+
+inline def GLFW_PLATFORM_WIN32   [ CInt ] { 0x00060001 cint }
+inline def GLFW_PLATFORM_COCOA   [ CInt ] { 0x00060002 cint }
+inline def GLFW_PLATFORM_WAYLAND [ CInt ] { 0x00060003 cint }
+inline def GLFW_PLATFORM_X11     [ CInt ] { 0x00060004 cint }
+inline def GLFW_PLATFORM_NULL    [ CInt ] { 0x00060005 cint }
+inline def GLFW_DONT_CARE		 [ CInt ] { -1 cint }
+

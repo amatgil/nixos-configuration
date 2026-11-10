@@ -1,0 +1,453 @@
+module std.maybe
+
+import std.prelude
+import std.list
+import std.str
+
+alias Some Maybe.Some
+alias None Maybe.None
+alias +Some +Maybe.+Some
+alias +None +Maybe.+None
+
+||| <b>Maybe(t)</b> is an optional value of type <b>t</b>.
+||| It is either empty, or it holds a value of type <b>t</b>.
+data Maybe(t) {
+    0 None
+    1 Some [ t ]
+    --
+    ||| Return the number of items held (0 for <b>None</b>, 1 for <b>Some</b>).
+    inline def len [ Maybe(t) -- Nat ] { enum-value nat }
+
+    ||| Is it empty?
+    inline def none? [ Maybe(t) -- Bool ] { enum-value 0= }
+
+    ||| Is it non-empty?
+    inline def some? [ Maybe(t) -- Bool ] { enum-value 0<> }
+
+    ||| Convert to <b>Bool</b>. Same as <b>Maybe.some?</b>
+    alias bool Maybe.some?
+
+    ||| Convert to <b>Bool</b>. Same as <b>Maybe.some?</b>
+    alias >Bool Maybe.some?
+
+    ||| Convert to <b>Bool</b> then negate it. Same as <b>Maybe.none?</b>
+    alias not Maybe.none?
+
+    ||| Execute <b>f</b> if non-empty, and <b>g</b> if empty.
+    ||| Same as converting to <b>Bool</b> and using <b>Bool.if(f,g)</b>
+    def if(f,g) [ (*x -- *y, *x -- *y) *x Maybe(t) -- *y ] { some? if(f,g) }
+
+    ||| Execute <b>f</b> if non-empty, otherwise do nothing.
+    ||| Same as converting to <b>Bool</b> and using <b>Bool.then(f)</b>
+    def then(f) [ (*x -- *x) *x Maybe(t) -- *x ] { some? then(f) }
+
+    ||| Execute <b>f</b> if empty, otherwise do nothing.
+    ||| Same as converting to <b>Bool</b> and using <b>Bool.else(f)</b>
+    def else(f) [ (*x -- *x) *x Maybe(t) -- *x ] { some? else(f) }
+
+    ||| Execute <b>f</b> if non-empty, otherwise return <b>False</b>.
+    ||| Same as converting to <b>Bool</b> and using <b>Bool.and(f)</b>
+    def and(f) [ (*x -- *x Bool) *x Maybe(t) -- *x Bool ] { some? and(f) }
+
+    ||| Execute <b>f</b> if empty, otherwise return <b>True</b>.
+    ||| Same as converting to <b>Bool</b> and using <b>Bool.or(f)</b>
+    def or(f) [ (*x -- *x Bool) *x Maybe(t) -- *x Bool ] { some? or(f) }
+
+    ||| Execute <b>f</b> with held value. Otherwise execute <b>g</b>.
+    def if?(f,g) [ (*a b -- *c, *a -- *c) *a Maybe(b) -- *c ] {
+        { Some -> f }
+        { None -> g }
+    }
+
+    ||| Execute <b>f</b> with held value, otherwise do nothing.
+    def then?(f) [ (*a b -- *a) *a Maybe(b) -- *a ] {
+        { Some -> f }
+        { None -> id }
+    }
+
+    ||| Return held value, otherwise execute <b>f</b> to generate a replacement.
+    def else?(f) [ (*a -- *a b) *a Maybe(b) -- *a b ] {
+        { Some -> id }
+        { None -> f }
+    }
+
+    ||| Execute <b>f</b> with held value, otherwise return <b>None</b>.
+    def and?(f) [ (*a b -- *a Maybe(c))  *a Maybe(b) -- *a Maybe(c) ] {
+        { Some -> f }
+        { None -> None }
+    }
+
+    ||| Execute <b>f</b> if <b>Maybe(t)</b> is empty. Otherwise return <b>Maybe(t)</b> unchanged.
+    def or?(f) [ (*a -- *a Maybe(b))  *a Maybe(b) -- *a Maybe(b) ] {
+        { None -> f }
+        { _ -> id }
+    }
+
+    ||| Extract value out of <b>Maybe(t)</b>, or execute <b>f</b> if empty.
+    def unwrap(f) [ (*a -- *a t) *a Maybe(t) -- *a t ] {
+        { Some -> id }
+        { None -> f }
+    }
+
+    ||| Convert <b>Maybe(t)</b> into a <b>List(t)</b>.
+    def >List [ Maybe(t) -- List(t) ] {
+        { None -> L0 }
+        { Some -> L1 }
+    }
+
+    ||| Test two <b>Maybe(t)</b> values for equality.
+    ||| Depends on an equality method <b>=</b> for <b>t</b>.
+    def = (eq {=}) [ (*c t t -- *c Bool) *c Maybe(t) Maybe(t) -- *c Bool ] {
+        { None -> none? }
+        { Some -> swap if?(swap eq, drop False) }
+    }
+
+    ||| Compare two <b>Maybe(t)</b> values.
+    ||| Depends on a <b>compare</b> method for <b>t</b>
+    def compare (cmp {compare}) [ (*c t t -- *c Comparison) *c Maybe(t) Maybe(t) -- *c Comparison ] {
+        { None -> match {
+            { None -> Comparison.EQ }
+            { Some -> drop Comparison.GT }
+        } }
+        { Some -> swap match {
+            { None -> drop Comparison.LT }
+            { Some -> swap cmp }
+        }}
+    }
+
+    ||| Transform held value via function.
+    def map(f) [ (*x a -- *x b) *x Maybe(a) -- *x Maybe(b) ] {
+        { Some -> f Some }
+        { None -> None }
+    }
+
+    ||| Transform held value via function, and flatten the result. This is a monadic bind.
+    def bind(f) [ (*x a -- *x Maybe(b)) *x Maybe(a) -- *x Maybe(b) ] {
+        { Some -> f }
+        { None -> None }
+    }
+
+    ||| Execute action on held value. Otherwise do nothing.
+    def for(f) [ (*x t -- *x) *x Maybe(t) -- *x ] {
+        { Some -> f }
+        { None -> id }
+    }
+
+    ||| Execute predicate on held value. Otherwise return <b>False</b>.
+    def has(f) [ (*x t -- *x Bool) *x Maybe(t) -- *x Bool ] {
+        { Some -> f }
+        { None -> False }
+    }
+
+    ||| Execute predicate on held value. Otherwise return <b>True</b>.
+    def all(f) [ (*x t -- *x Bool) *x Maybe(t) -- *x Bool ] {
+        { Some -> f}
+        { None -> True }
+    }
+
+    ||| Run predicate on held value, discarding held value if predicate returns false.
+    def filter(f) [ (*a t -- *a Bool) *a Maybe(t) -- *a Maybe(t) ] {
+        { Some -> dup dip(f) swap if(Some, drop None) }
+        { None -> None }
+    }
+
+    ||| Combine and transform held values of two <b>Maybe</b> values via a function.
+    ||| Return <b>None</b> if any of the values are <b>None</b>.
+    def map2(f) [ (*c x y -- *c z) *c Maybe(x) Maybe(y) -- *c Maybe(z) ] {
+        { None -> drop None }
+        { Some ->
+            swap match {
+                { None -> drop None }
+                { Some -> swap f Some }
+            }
+        }
+    }
+
+    ||| Combine and transform held values of two <b>Maybe</b> values via a function.
+    ||| Return <b>None</b> if any of the values are <b>None</b>. Same as <b>Maybe.map2</b>.
+    alias zip(f) Maybe.map2
+
+    ||| Combine held values on two <b>Maybe</b> values into a tuple.
+    def zip [ Maybe(x) Maybe(y) -- Maybe([x y]) ] { map2(pack2) }
+
+    ||| Output code-like string representation of <b>Maybe(t)</b>.
+    ||| Depends on a <b>repr;</b> method for held value.
+    def repr;(f {repr;}) [ *x +Str |- (t --) Maybe(t) -- ] {
+        { None -> "None" ; }
+        { Some -> f " Some" ; }
+    }
+}
+
+||| <b>+Maybe(+t)</b> is an optional resource of type <b>+t</b>.
+||| It is either empty or holds a resource of type <b>+t</b>.
+data +Maybe(+t) {
+    0 +None
+    1 +Some [ +t ]
+    --
+
+    ||| Is the resource empty?
+    def +none? [ +Maybe(+t) |- Bool ] {
+        { +None -> Yes +None }
+        { +Some -> No  +Some }
+    }
+
+    ||| Is the resource non-empty?
+    def +some? [ +Maybe(+t) |- Bool ] {
+        { +None -> No  +None }
+        { +Some -> Yes +Some }
+    }
+
+    ||| Execute <b>f</b> with held resource, otherwise execute <b>g</b>.
+    def +if(f,g) [ (*a +b -- *c, *a -- *c) *a +Maybe(+b) -- *c ] {
+        { +Some -> f }
+        { +None -> g }
+    }
+
+    ||| Execute <b>f</b> with held resource, otherwise do nothing.
+    def +then(f) [ (*a +b -- *a) *a +Maybe(+b) -- *a ] {
+        { +Some -> f }
+        { +None -> id }
+    }
+
+    ||| Return held resource, otherwise execute <b>f</b>.
+    def +else(f) [ (*a -- *a +b) *a +Maybe(+b) -- *a +b ] {
+        { +Some -> id }
+        { +None -> f }
+    }
+
+    ||| Execute <b>f</b> with held resource, otherwise return <b>+None</b>.
+    def +and(f) [ (*a +b -- *a +Maybe(+c))  *a +Maybe(+b) -- *a +Maybe(+c) ] {
+        { +Some -> f }
+        { +None -> +None }
+    }
+
+    ||| Execute <b>f</b> if empty, otherwise return <b>+Maybe(t)</b> as is.
+    def +or(f) [ (*a -- *a +Maybe(+b)) *a +Maybe(+b) -- *a +Maybe(+b) ] {
+        { +None -> f }
+        { +Some -> +Some }
+    }
+
+    ||| Transform held resource via function.
+    def +map(f) [ *a |- (+b -- +c) +Maybe(+b) -- +Maybe(+c) ] {
+        { +Some -> f +Some }
+        { +None -> +None }
+    }
+
+    ||| Transform held resource via function, and flatten the result. Same as <b>+Maybe.+and</b>
+    def +bind(f) [ *a |- (+b -- +Maybe(+c)) +Maybe(+b) -- +Maybe(+c) ] {
+        { +Some -> f }
+        { +None -> +None }
+    }
+
+    ||| Execute action with held resource. Otherwise do nothing.
+    def +for(f) [ *a |- (+b --) +Maybe(+b) -- ] {
+        { +Some -> f }
+        { +None -> id }
+    }
+
+    ||| Run predicate over held resource, otherwise return <b>False</b>.
+    def +has(f)  [ (*a +b |- Bool) *a +Maybe(+b) |- Bool ] {
+        { +Some -> f +Some }
+        { +None -> +None False }
+    }
+
+    ||| Run predicate over held resource, otherwise return <b>True</b>.
+    def +all(f)  [ (*a +b |- Bool) *a +Maybe(+b) |- Bool ] {
+        { +Some -> f +Some }
+        { +None -> +None True }
+    }
+
+    ||| Drop this resource.
+    ||| Depends on an <b>rdrop</b> method for held resource.
+    def rdrop(f {rdrop}) [ *a |- (+t --) +Maybe(+t) -- ] {
+        { +Some -> f }
+        { +None -> }
+    }
+
+    ||| Duplicate this resource.
+    ||| Depends on an <b>rdup</b> method for held resource.
+    def rdup(f {rdup}) [ *a |- (+t -- +t +t) +Maybe(+t) -- +Maybe(+t) +Maybe(+t) ] {
+        { +Some -> f rdip:+Some +Some }
+        { +None -> +None +None }
+    }
+}
+
+||| Repeat loop while <b>f</b> returns <b>Some</b>, and use held value in <b>g</b>.
+def while-some(f,g) [ (*a -- *a Maybe(b), *a b -- *a) *a -- *a ] {
+    while(f if?(g True, False))
+}
+
+||| Repeat loop until <b>f</b> returns <b>Some</b>, returning held value.
+def while-none(f,g) [ (*a -- *a Maybe(b), *a -- *a) *a -- *a b ] {
+    None while(drop f dup if(False, dip:g True))
+    unwrap(impossible!)
+}
+
+||| Repeat loop until <b>f</b> returns <b>Some</b>, returning held value.
+def while-none(f) [ (*a -- *a Maybe(b)) *a -- *a b ] {
+    None until(drop f dup some?) unwrap(impossible!)
+}
+
+||| Turn <b>Bool</b> into a <b>Maybe</b> by supplying held value via a function <b>f</b>.
+inline def Bool.>Maybe(f) [ ( *a -- *a b ) *a Bool -- *a Maybe(b) ] {
+    if(f Some, None)
+}
+
+||| Turn <b>Bool</b> into a <b>Maybe</b> by supplying held value via a function <b>f</b>, and a backup action <b>g</b>.
+inline def Bool.>Maybe(f,g) [ (*a -- *b c, *a -- *b) *a Bool -- *b Maybe(c) ] {
+    if(f Some, g None)
+}
+
+||| Conditional expression with <b>Maybe</b>-valued predicates.
+||| If <b>p</b> returns a <b>Some</b> then execute <b>f</b> with its value.
+||| Otherwise execute <b>g</b> as a default action.
+def cond?(p,f,g) [
+    (
+        *x a -- *x Maybe(b), *x b -- *y,
+        *x a -- *y
+    ) *x a -- *y
+] {
+    sip:p swap if?(nip f, g)
+}
+
+||| Conditional expression with <b>Maybe</b>-valued predicates.
+||| If <b>p1</b> returns a <b>Some</b> then execute <b>f1</b> with its value.
+||| If <b>p2</b> returns a <b>Some</b> then execute <b>f2</b> with its value.
+||| Otherwise execute <b>g</b> as a default action.
+def cond?(p1,f1,p2,f2,g) [
+    (
+        *x a -- *x Maybe(b1), *x b1 -- *y,
+        *x a -- *x Maybe(b2), *x b2 -- *y,
+        *x a -- *y
+    ) *x a -- *y
+] {
+    cond?(p1, f1, cond?(p2, f2, g))
+}
+
+||| Conditional expression with <b>Maybe</b>-valued predicates.
+||| If <b>p1</b> returns a <b>Some</b> then execute <b>f1</b> with its value.
+||| If <b>p2</b> returns a <b>Some</b> then execute <b>f2</b> with its value.
+||| If <b>p3</b> returns a <b>Some</b> then execute <b>f3</b> with its value.
+||| Otherwise execute <b>g</b> as a default action.
+def cond?(p1,f1,p2,f2,p3,f3,g) [
+    (
+        *x a -- *x Maybe(b1), *x b1 -- *y,
+        *x a -- *x Maybe(b2), *x b2 -- *y,
+        *x a -- *x Maybe(b3), *x b3 -- *y,
+        *x a -- *y
+    ) *x a -- *y
+] {
+    cond?(p1, f1, cond?(p2, f2, cond?(p3, f3, g)))
+}
+
+||| Conditional expression with <b>Maybe</b>-valued predicates.
+||| If <b>p1</b> returns a <b>Some</b> then execute <b>f1</b> with its value.
+||| If <b>p2</b> returns a <b>Some</b> then execute <b>f2</b> with its value.
+||| If <b>p3</b> returns a <b>Some</b> then execute <b>f3</b> with its value.
+||| If <b>p4</b> returns a <b>Some</b> then execute <b>f4</b> with its value.
+||| Otherwise execute <b>g</b> as a default action.
+def cond?(p1,f1,p2,f2,p3,f3,p4,f4,g) [
+    (
+        *x a -- *x Maybe(b1), *x b1 -- *y,
+        *x a -- *x Maybe(b2), *x b2 -- *y,
+        *x a -- *x Maybe(b3), *x b3 -- *y,
+        *x a -- *x Maybe(b4), *x b4 -- *y,
+        *x a -- *y
+    ) *x a -- *y
+] {
+    cond?(p1, f1, cond?(p2, f2, cond?(p3, f3, cond?(p4, f4, g))))
+}
+
+||| Conditional expression with <b>Maybe</b>-valued predicates.
+||| If <b>p1</b> returns a <b>Some</b> then execute <b>f1</b> with its value.
+||| If <b>p2</b> returns a <b>Some</b> then execute <b>f2</b> with its value.
+||| If <b>p3</b> returns a <b>Some</b> then execute <b>f3</b> with its value.
+||| If <b>p4</b> returns a <b>Some</b> then execute <b>f4</b> with its value.
+||| If <b>p5</b> returns a <b>Some</b> then execute <b>f5</b> with its value.
+||| Otherwise execute <b>g</b> as a default action.
+def cond?(p1,f1,p2,f2,p3,f3,p4,f4,p5,f5,g) [
+    (
+        *x a -- *x Maybe(b1), *x b1 -- *y,
+        *x a -- *x Maybe(b2), *x b2 -- *y,
+        *x a -- *x Maybe(b3), *x b3 -- *y,
+        *x a -- *x Maybe(b4), *x b4 -- *y,
+        *x a -- *x Maybe(b5), *x b5 -- *y,
+        *x a -- *y
+    ) *x a -- *y
+] {
+    cond?(p1, f1, cond?(p2, f2, cond?(p3, f3, cond?(p4, f4, cond?(p5, f5, g)))))
+}
+
+||| Conditional expression with <b>Maybe</b>-valued predicates.
+||| If <b>p1</b> returns a <b>Some</b> then execute <b>f1</b> with its value.
+||| If <b>p2</b> returns a <b>Some</b> then execute <b>f2</b> with its value.
+||| If <b>p3</b> returns a <b>Some</b> then execute <b>f3</b> with its value.
+||| If <b>p4</b> returns a <b>Some</b> then execute <b>f4</b> with its value.
+||| If <b>p5</b> returns a <b>Some</b> then execute <b>f5</b> with its value.
+||| If <b>p6</b> returns a <b>Some</b> then execute <b>f6</b> with its value.
+||| Otherwise execute <b>g</b> as a default action.
+def cond?(p1,f1,p2,f2,p3,f3,p4,f4,p5,f5,p6,f6,g) [
+    (
+        *x a -- *x Maybe(b1), *x b1 -- *y,
+        *x a -- *x Maybe(b2), *x b2 -- *y,
+        *x a -- *x Maybe(b3), *x b3 -- *y,
+        *x a -- *x Maybe(b4), *x b4 -- *y,
+        *x a -- *x Maybe(b5), *x b5 -- *y,
+        *x a -- *x Maybe(b6), *x b6 -- *y,
+        *x a -- *y
+    ) *x a -- *y
+] {
+    cond?(p1, f1, cond?(p2, f2, cond?(p3, f3, cond?(p4, f4, cond?(p5, f5, cond?(p6, f6, g))))))
+}
+
+||| Conditional expression with <b>Maybe</b>-valued predicates.
+||| If <b>p1</b> returns a <b>Some</b> then execute <b>f1</b> with its value.
+||| If <b>p2</b> returns a <b>Some</b> then execute <b>f2</b> with its value.
+||| If <b>p3</b> returns a <b>Some</b> then execute <b>f3</b> with its value.
+||| If <b>p4</b> returns a <b>Some</b> then execute <b>f4</b> with its value.
+||| If <b>p5</b> returns a <b>Some</b> then execute <b>f5</b> with its value.
+||| If <b>p6</b> returns a <b>Some</b> then execute <b>f6</b> with its value.
+||| If <b>p7</b> returns a <b>Some</b> then execute <b>f7</b> with its value.
+||| Otherwise execute <b>g</b> as a default action.
+def cond?(p1,f1,p2,f2,p3,f3,p4,f4,p5,f5,p6,f6,p7,f7,g) [
+    (
+        *x a -- *x Maybe(b1), *x b1 -- *y,
+        *x a -- *x Maybe(b2), *x b2 -- *y,
+        *x a -- *x Maybe(b3), *x b3 -- *y,
+        *x a -- *x Maybe(b4), *x b4 -- *y,
+        *x a -- *x Maybe(b5), *x b5 -- *y,
+        *x a -- *x Maybe(b6), *x b6 -- *y,
+        *x a -- *x Maybe(b7), *x b7 -- *y,
+        *x a -- *y
+    ) *x a -- *y
+] {
+    cond?(p1, f1, cond?(p2, f2, cond?(p3, f3, cond?(p4, f4, cond?(p5, f5, cond?(p6, f6, cond?(p7, f7, g)))))))
+}
+
+
+||| Conditional expression with <b>Maybe</b>-valued predicates.
+||| If <b>p1</b> returns a <b>Some</b> then execute <b>f1</b> with its value.
+||| If <b>p2</b> returns a <b>Some</b> then execute <b>f2</b> with its value.
+||| If <b>p3</b> returns a <b>Some</b> then execute <b>f3</b> with its value.
+||| If <b>p4</b> returns a <b>Some</b> then execute <b>f4</b> with its value.
+||| If <b>p5</b> returns a <b>Some</b> then execute <b>f5</b> with its value.
+||| If <b>p6</b> returns a <b>Some</b> then execute <b>f6</b> with its value.
+||| If <b>p7</b> returns a <b>Some</b> then execute <b>f7</b> with its value.
+||| If <b>p8</b> returns a <b>Some</b> then execute <b>f8</b> with its value.
+||| Otherwise execute <b>g</b> as a default action.
+def cond?(p1,f1,p2,f2,p3,f3,p4,f4,p5,f5,p6,f6,p7,f7,p8,f8,g) [
+    (
+        *x a -- *x Maybe(b1), *x b1 -- *y,
+        *x a -- *x Maybe(b2), *x b2 -- *y,
+        *x a -- *x Maybe(b3), *x b3 -- *y,
+        *x a -- *x Maybe(b4), *x b4 -- *y,
+        *x a -- *x Maybe(b5), *x b5 -- *y,
+        *x a -- *x Maybe(b6), *x b6 -- *y,
+        *x a -- *x Maybe(b7), *x b7 -- *y,
+        *x a -- *x Maybe(b8), *x b8 -- *y,
+        *x a -- *y
+    ) *x a -- *y
+] {
+    cond?(p1, f1, cond?(p2, f2, cond?(p3, f3, cond?(p4, f4,
+    cond?(p5, f5, cond?(p6, f6, cond?(p7, f7, cond?(p8, f8, g))))))))
+}

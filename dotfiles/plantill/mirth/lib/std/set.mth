@@ -1,0 +1,36 @@
+module std.set
+
+import std.prelude
+import std.buffer
+
+def SET_INITIAL_SIZE [ Nat ] { 256u }
+
+||| Represents a set as a bit string.
+struct +Set {
+    +buffer: +Buffer
+    --
+    def Empty [ -- +Set ] {
+        SET_INITIAL_SIZE +Buffer.New >+buffer
+        +Set
+    }
+
+    def rdrop [ +Set -- ] {
+        /+Set
+        +buffer> rdrop
+    }
+
+    def offset-mask [ +Set |- Nat -- Nat U8 ] {
+        8u8 divmod
+        1u8 swap lshift
+    }
+
+    def member? [ Nat +Set -- Bool +Set ] {
+        offset-mask +buffer(swap u8@) and 0 <>
+    }
+    def insert! [ Nat +Set -- +Set ] {
+        offset-mask +buffer(over u8@ or swap u8!)
+    }
+    def remove! [ Nat +Set -- +Set ] {
+        offset-mask 0xFFu8 xor +buffer(over u8@ and swap u8!)
+    }
+}

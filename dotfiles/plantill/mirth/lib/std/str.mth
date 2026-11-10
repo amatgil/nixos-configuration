@@ -1,0 +1,405 @@
+module std.str
+
+import std.prelude
+import std.list
+import std.maybe
+import std.byte
+import std.buffer
+import std.ctypes
+
+||| General string data. Str represents text data as a sequence of bytes.
+|||
+||| In most situations, Str encodes a sequence of Unicode codepoints in UTF-8
+||| encoding. But the Str type does not guarantee strict compliance, and it may
+||| be useful to differ from UTF-8 in many situations, such as when dealing
+||| with file paths, storing arbitrary string slices, and/or dealing with
+||| user-specific extensions to the encoding. Thus we say that Str is only
+||| "morally UTF-8 encoded".
+|||
+||| For this reason, all of the built-in Str operations will produce or preserve
+||| UTF-8 valid strings, unless marked as unsafe. Likewise, with variant encodings
+||| of UTF-8 that increase the range of possible strings, such as WTF-8. None of
+||| the built-in operations will validate the result for strict UTF-8 compliance.
+|||
+||| [NB: If strict compliance is desired, we suggest implementing a wrapper around Str that has
+||| the desired strict validation behavior. Currently there is no such wrapper in the standard
+||| library. If there were, it might live in std.unicode instead of std.str. If you develop
+||| such a wrapper please consider contributing it to the standard library!]
+inline patch Str {
+    ||| Build a string via a string buffer resource.
+    def Str(f) [ (+Str |- *a -- *b) *a -- *b Str ] { "" +Str f /+Str }
+
+    ||| Nmber of bytes in string.
+    def num-bytes [ Str -- Nat ] { prim-str-num-bytes nat }
+
+    ||| Is this the empty string?
+    def empty? [ Str -- Bool ] { num-bytes 0= }
+
+    ||| Copy a slice of data given by base pointer and size in bytes.
+    ||| Safety: Slice of data should be UTF-8 encoded data (or UTF-8 like).
+    def ClonePtrSlice [ +Unsafe |- Ptr Nat -- Str ] { u64 prim-str-copy }
+
+    ||| Copy a zero-terminated string (a C-style string).
+    ||| Safety: CStr should point to UTF-8 encoded data (or UTF-8 like) terminated with a zero byte.
+    def CloneCStr [ +Unsafe |- CStr -- Str ] { sip:ptr num-bytes Str.ClonePtrSlice }
+
+    ||| Convert the string into a string buffer resource.
+    def thaw [ Str -- +Str ] { +Str }
+
+    ||| Get nth byte of the string. NUL if index is out of bounds.
+    ||| We use 0-indexing, so 0u "foo" byte@ returns the byte for 'f'.
+    def byte@ [ Nat Str -- Byte ] {
+        with-data(
+            dip:over < if(
+                unsafe(+ @Byte),
+                drop2 Byte.BNUL
+            )
+        )
+    }
+
+    ||| Get the first byte. NUL if the string is empty.
+    def first-byte [ Str -- Byte ] {
+        0u swap byte@
+    }
+
+    ||| Get the last byte. NUL if the string is empty.
+    def last-byte [ Str -- Byte ] {
+        dup num-bytes pred swap byte@
+    }
+
+    ||| Concatenate two strings.
+    def cat [ Str Str -- Str ] { prim-str-cat }
+
+    ||| Are these two strings equal.
+    def = [ Str Str -- Bool ] { prim-str-eq }
+
+    ||| Is one string less than another, according to a byte-by-byte lexicographical order.
+    def < [ Str Str -- Bool ] { prim-str-lt }
+
+    ||| Is one string less than or equal to another, according to a byte-by-byte lexicographical order.
+    def <= [ Str Str -- Bool ] { prim-str-le }
+
+    ||| Compare two strings based on lexicographical byte encoding order.
+    ||| This uses a lexicographical order on the underlying bytes the string.
+    def compare [ Str Str -- Comparison ] { prim-str-cmp Comparison.from-enum-value-unsafe }
+
+    ||| Access the string's byte data. This function ensures the
+    ||| string won't be garbage collected while inspecting its data.
+    def with-data(f) [ (*a Ptr Nat -- *b) *a Str -- *b ] {
+        dup dip(dup dip(prim-str-base) num-bytes f) drop
+    }
+
+    ||| Iterate over a string byte by byte. This exposes the index as `i`, and
+    ||| you can alter the index to traverse the string nonlinearly.
+    ||| Iteration stops once we reach the end of the string, or when `i`
+    ||| is greater than the number of bytes in the string.
+    def bytes-for(f) [ (*x i:Nat |- Byte --) *x |- Str --] {
+        with-data(
+            \n \ptr
+            0u \i
+            while(
+                @i @n <,
+                @ptr unsafe(@i + @Byte) f @i:1+
+            )
+        )
+    }
+
+    def from-bytes-unsafe [ List(Byte) -- Str ] {
+        +Buffer.Nil for(u8 u8;)
+        base size unsafe:Str.ClonePtrSlice
+        rdrop
+    }
+
+    def with-cstr(f) [ (*a CStr -- *b) *a Str -- *b ] {
+        with-data(
+            over unsafe(+ @U8) 0= else("tried to use Str as CStr, but Str is not zero terminated as expected" panic!)
+            CPtr CStr f
+        )
+    }
+
+    def split-byte(p) [ (*a |- Byte -- Bool) *a +Unsafe |- Str -- Nest(Str) ] {
+        thaw split-byte@(p) rdrop
+    }
+
+    def split-byte [ +Unsafe |- Byte Str -- Nest(Str) ] {
+        thaw split-byte@ rdrop
+    }
+
+    def split-last-byte(p) [ (*a |- Byte -- Bool) *a +Unsafe |- Str -- Str Maybe(Str) ] {
+        thaw find-last-byte@(p) freeze swap map(unsafe(
+            swap dup2 dip:Nat.1+ suffix dip:prefix
+        ))
+    }
+
+    def zencode; [ +Str Str -- +Str ] { bytes-for(zencode;) }
+    def zencode  [ Str -- Str ] { Str:zencode; }
+
+    ||| Convert the initial portion of a string into a 32-bit float.
+    ||| Returns the F32 and the rest of the string.
+    inline def Str.parse-f32 [ Str -- F32 Str ] { prim-str-to-f32 }
+
+    ||| Convert the initial portion of a string into a 64-bit float.
+    ||| Returns the F64 and the rest of the string.
+    inline def Str.parse-f64 [ Str -- F64 Str ] { prim-str-to-f64 }
+
+    ||| Try to parse a string (in its entirety) as a 32-bit float.
+    def Str.>F32? [ Str -- Maybe(F32) ] {
+        dup empty? if(drop None, parse-f32 empty? if(Some, drop None))
+    }
+
+    ||| Try to parse a full string (in its entirety) as a 64-bit float.
+    def Str.>F64? [ Str -- Maybe(F64) ] {
+        dup empty? if(drop None, parse-f64 empty? if(Some, drop None))
+    }
+
+    ||| Get a string slice starting from `offset` with `size` bytes.
+    ||| If the resulting indices are out of bounds they are clamped.
+    ||| Safety: to preserve validity, `offset` and `offset+size` should be code unit boundaries.
+    def span [ +Unsafe |- offset:Nat size:Nat Str -- Str ] {
+        @offset >lo
+        offset> size> + >hi
+        slice
+    }
+
+    ||| Obtain a string slice starting from offset `lo` to offset `hi`.
+    ||| The byte at offset `hi` is not included.
+    ||| If the indices are out of bounds they are clamped.
+    ||| Safety: to preserve validity, `lo` and `hi` should be code unit boundaries.
+    def slice [ +Unsafe |- lo:Nat hi:Nat Str -- Str ] {
+        with-data (
+            @hi:min
+            @hi @lo:min
+            @lo +
+            hi> lo> - nat
+            Str.ClonePtrSlice
+        )
+    }
+
+    ||| Get a suffix starting from a given offset.
+    ||| Safety: to preserve validity, the offset must be a code unit boundary.
+    def suffix [ +Unsafe |- Nat Str -- Str ] {
+        dip:>lo dup num-bytes >hi slice
+    }
+
+    ||| Get a prefix ending at a given offset.
+    ||| Safety: to preserve validity, the offset must be a code unit boundary.
+    def prefix [ +Unsafe |- Nat Str -- Str ] {
+        0u >lo dip:>hi slice
+    }
+
+    ||| Split string into a prefix and a suffix at a given offset.
+    ||| Safety: to preserve validity, the offset must be a code unit boundary.
+    def split-at [ +Unsafe |- Nat Str -- Str Str ] {
+        dup2 suffix dip:prefix
+    }
+
+    ||| Convert a signed offset into an unsigned offset.
+    ||| For a positive offset, this leaves it the same.
+    ||| For a negative offset, this adds the string's size, so for example
+    ||| an offset of -1 will represent 1 byte from the end of the string.
+    def convert-signed-offset [ Int Str -- Nat ] {
+        \x dup 0< then(@x num-bytes +) nat
+    }
+
+    ||| Append a source representation of the string.
+    def repr; [ +Str |- Str -- ] {
+        "\"" ; False \escape-hex bytes-for(push-repr-byte!) "\"" ;
+    }
+}
+
+inline patch [Str Nat Nat] {
+    def slice [ +Unsafe |- Str Nat Nat -- Str ] { >hi >lo slice }
+}
+
+inline patch [Str Nat] {
+    def prefix   [ +Unsafe |- Str Nat -- Str ] { swap prefix }
+    def suffix   [ +Unsafe |- Str Nat -- Str ] { swap suffix }
+    def split-at [ +Unsafe |- Str Nat -- Str Str ] { swap split-at }
+}
+
+patch [Str Int Int] {
+    def slice [ +Unsafe |- Str Int Int -- Str ] {
+        >hi >lo
+        @hi(over convert-signed-offset)
+        @lo(over convert-signed-offset)
+        slice
+    }
+}
+
+patch [Str Int] {
+    def prefix [ +Unsafe |- Str Int -- Str ] { over convert-signed-offset prefix }
+    def suffix [ +Unsafe |- Str Int -- Str ] { over convert-signed-offset suffix }
+    def split-at [ +Unsafe |- Str Int -- Str Str ] { over convert-signed-offset split-at }
+}
+
+inline patch Ptr {
+    ||| Copy string bytes to pointer location (without adding 0 at end).
+    ||| Return first unwritten location in second argument.
+    def !Str+ [ +Unsafe |- Str Ptr -- Ptr ] {
+        over num-bytes over + dip(!Str)
+    }
+
+    ||| Copy string bytes to pointer location.
+    def !Str [ +Unsafe |- Str Ptr -- ] {
+        swap with-data(u64 rotl copy)
+    }
+}
+
+||| String buffer resource. Used to efficiently build strings piece by piece.
+struct +Str {
+    Str
+    --
+    ||| Drop this resource.
+    inline def rdrop [ +Str -- ] { /+Str drop }
+
+    ||| Freeze the string buffer into an immutable string.
+    inline def freeze [ +Str -- Str ] { /+Str }
+
+    ||| Get an copy of the string from the string buffer resource.
+    inline def str@ [ +Str |- Str ] { +Str -> dup +Str }
+
+    ||| Get number of bytes in string buffer.
+    inline def str-bytes? [ +Str |- Nat ] { str@ num-bytes }
+
+    def byte@ [ +Str |- Nat -- Byte ] { str@ Str.byte@ }
+
+    def num-bytes@ [ +Str |- Nat ] { str@ num-bytes }
+
+    def last-byte@ [ +Str |- Byte ] { str@ last-byte }
+
+    ||| Append string.
+    def ; [ +Str |- Str -- ] { push-str! }
+
+    ||| Push any byte to the end of the string buffer.
+    ||| This is unsafe because it breaks UTF-8 encoding when pushing a non-ascii byte.
+    ||| So it's up to you to ensure a valid encoding is swiftly restored.
+    def +Str.push-byte-unsafe! [ Byte +Str -- +Str ] {
+        to-str-unsafe push-str!
+    }
+
+    ||| Push an ascii byte to the end of the string buffer.
+    ||| Ignores non-ascii bytes.
+    def +Str.push-byte-ascii! [ Byte +Str -- +Str ] {
+        to-ascii-str for(push-str!)
+    }
+
+    ||| Append the given string into the string buffer.
+    def push-str! [ Str +Str -- +Str ] {
+        +Str -> swap cat +Str
+    }
+
+    ||| Obtain a string slice from an `offset` and a `size` in bytes.
+    ||| Safety: to preserve string validity, `offset` and `offset+size` must be code unit boundaries.
+    def span@ [ +Unsafe +Str |- offset:Nat size:Nat -- Str ] {
+        str@ span
+    }
+
+    ||| Obtain string slice from the offset `lo` to the offset `hi`.
+    ||| The byte at offset `hi` is not included.
+    ||| Safety: to preserve string validity, `lo` and `hi` must be code unit boundaries.
+    def slice@ [ +Unsafe +Str |- lo:Nat hi:Nat -- Str ] {
+        str@ slice
+    }
+
+    ||| Obtain suffix of a given offset.
+    ||| Safety: to preserve string validity, offset must be a code unit boundary.
+    def suffix@ [ +Str +Unsafe |- Nat -- Str ] {
+        str@ suffix
+    }
+
+    ||| Obtain prefix of a given byte offset.
+    ||| Safety: to preserve string validity, offset must be a code unit boundary.
+    def prefix@ [ +Str +Unsafe |- Nat -- Str ] {
+        str@ prefix
+    }
+
+    ||| Find the first occurence of a string in the str buf, returning its index.
+    def find@ [ +Str |- Str -- Maybe(Nat) ] {
+        \key
+        @key num-bytes \keylen
+        num-bytes@ \buflen
+        0u \i
+        None
+        while (
+            @i @keylen + @buflen <=,
+            @i >offset @keylen >size unsafe(span@ @key =) then(
+                drop @i Some
+                @buflen !i
+            )
+            @i:1+
+        )
+    }
+
+    ||| Get non-empty list of all substrings in buffer separated by bytes that satisfy the predicate.
+    ||| Note that bytes satisfying the predicate are not included.
+    ||| Safety: to preserve validity, split only on ascii bytes.
+    def split-byte@ (p) [ (*a |- Byte -- Bool) *a +Unsafe +Str |- Nest(Str) ] {
+        Nest(
+            0u >lo
+            0u \i
+            while(
+                @i num-bytes@ <,
+                @i byte@ p then (
+                    @i >hi slice@ +Lister.;
+                    @i 1+ >lo
+                )
+                @i:1+
+            )
+            @i >hi slice@ ;+
+        )
+    }
+
+    ||| Get non-empty list of all substrings in buffer separated by given byte.
+    ||| Note the splitting byte is not included.
+    ||| Safety: to preserve validity, split only on ascii bytes.
+    def split-byte@ [ +Unsafe +Str |- Byte -- Nest(Str) ] {
+        \b split-byte@(@b =)
+    }
+
+    ||| Find the last byte satisfying predicate.
+    def find-last-byte@ (p) [ (*a Byte -- *a Bool) *a +Str -- *a Maybe(Nat) +Str ] {
+        num-bytes@ None while(
+            dup none? and(over 0>),
+            drop pred sip(byte@ p) swap if(dup Some, None)
+        ) nip
+    }
+
+    def +Str.push-repr-byte! [ +Str escape-hex:Bool |- Byte -- ] {
+        { BQUOTE -> "\\\"" ; False !escape-hex }
+        { B'\' -> "\\\\" ; False !escape-hex }
+        { BLF -> "\\n" ; False !escape-hex }
+        { BCR -> "\\r" ; False !escape-hex }
+        { BHT -> "\\t" ; False !escape-hex }
+        { _ ->
+            dup Byte.BSPACE Byte.B'~' in-range and(@escape-hex and(dup is-hexdigit) not) if(
+                push-byte-ascii!
+                False !escape-hex,
+
+                "\\x" ; to-hexdigits
+                dip:push-byte-ascii!
+                push-byte-ascii!
+                True !escape-hex
+            )
+        }
+    }
+
+    def +Str.first-byte@  [ +Str |- Byte ] { 0u byte@ }
+    def +Str.second-byte@ [ +Str |- Byte ] { 1u byte@ }
+    def +Str.third-byte@  [ +Str |- Byte ] { 2u byte@ }
+
+    def +Str.first-two-bytes@ [ +Str +Unsafe |- Str ] { 2u prefix@ }
+    def +Str.last-two-bytes@  [ +Str +Unsafe |- Str ] { num-bytes@ 2u - nat suffix@ }
+
+    def +Str.drop-first-byte@ [ +Str +Unsafe |- Str ] { 1u suffix@ }
+    def +Str.drop-first-two-bytes@ [ +Str +Unsafe |- Str ] { 2u suffix@ }
+    def +Str.drop-last-byte@ [ +Str +Unsafe |- Str ] { num-bytes@ 1- nat prefix@ }
+    def +Str.drop-last-two-bytes@ [ +Str +Unsafe |- Str ] { num-bytes@ 2 - nat prefix@ }
+
+    def(+Str.empty?, +Str -- Bool +Str,
+        +Str -> dup +Str Str.empty?)
+
+    def(+Str.clear!, +Str -- +Str,
+        +Str -> drop "" +Str)
+}
+
+def repr(f{repr;})   [ *a |- (+Str |- x --) x -- Str ] { Str:f }

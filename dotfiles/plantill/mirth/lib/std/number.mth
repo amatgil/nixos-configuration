@@ -1,0 +1,1895 @@
+||| Methods for numeric types.
+||| Usually there is no need to import this module directly, just import std.prelude
+module std.number
+
+import std.prelude
+import std.byte
+import std.str
+import std.maybe
+import std.buffer
+
+||| Unbounded integer. The default type for integer literals.
+inline patch Int {
+    def gcd [ Int Int -- Int ] {
+        dup 0< then(on2:negate)
+        while(dup 0>, tuck mod) drop
+    }
+
+    def succ [ Int -- Int ] { 1+ }
+    def pred [ Int -- Int ] { 1- }
+    def 1+ [ Int -- Int ] { 1 + }
+    def 1- [ Int -- Int ] { 1 - }
+
+    def negate [ Int -- Int ] { 0 swap - }
+    def abs    [ Int -- Nat ] { dup 0< then(negate) nat-unsafe }
+
+    def str [ Int -- Str ] { prim-int-to-str }
+    def f32 [ Int -- F32 ] { prim-int-to-f32 }
+    def f64 [ Int -- F64 ] { prim-int-to-f64 }
+    def int [ Int -- Int ] { }
+
+    def nat [ Int -- Nat ] { nat-clamp }
+    def nat-if(f,g) [ ( *a Nat -- *b, *a Int -- *b ) *a Int -- *b ] { dup 0< if(g, nat-unsafe f) }
+    def nat-else(g) [ ( *a Int -- *a Nat ) *a Int -- *a Nat ] { nat-if(id, g) }
+    def nat-clamp [ Int -- Nat ] { nat-else(drop 0u) }
+    def nat-unsafe [ Int -- Nat ] { prim-int-to-nat }
+    def nat? [ Int -- Maybe(Nat) ] { nat-if(Some, drop None) }
+
+    def i64 [ Int -- I64 ] { i64-clamp }
+    def i64-unsafe [ Int -- I64 ] { prim-int-to-i64 }
+    def i64-clamp  [ Int -- I64 ] { I64.Min I64.Max on2:int clamp i64-unsafe }
+    def i64-if(f,g) [ (*a I64 -- *b, *a Int -- *b) *a Int -- *b ] {
+        dup I64.Min I64.Max on2:int in-range if(i64-unsafe f, g)
+    }
+    def i64-else(g) [ (*a Int -- *a I64) *a Int -- *a I64 ] { i64-if(id,g) }
+    def i64? [ Int -- Maybe(I64) ] { i64-if(Some, drop None) }
+
+    def i32 [ Int -- I32 ] { i32-clamp }
+    def i32-unsafe [ Int -- I32 ] { i64-unsafe i32-unsafe }
+    def i32-clamp [ Int -- I32 ] { I32.Min I32.Max on2:int clamp i32-unsafe }
+    def i32-if(f,g) [ (*a I32 -- *b, *a Int -- *b) *a Int -- *b ] {
+        dup I32.Min I32.Max on2:int in-range if(i32-unsafe f, g)
+    }
+    def i32-else(f) [ (*a Int -- *a I32 ) *a Int -- *a I32 ] { i32-if(id,f) }
+    def i32? [ Int -- Maybe(I32) ] { i32-if(Some, drop None) }
+
+    def i16 [ Int -- I16 ] { i16-clamp }
+    def i16-unsafe [ Int -- I16 ] { i64-unsafe i16-unsafe }
+    def i16-clamp [ Int -- I16 ] { I16.Min I16.Max on2:int clamp i16-unsafe }
+    def i16-if(f,g) [ (*a I16 -- *b, *a Int -- *b) *a Int -- *b ] {
+        dup I16.Min I16.Max on2:int in-range if(i16-unsafe f, g)
+    }
+    def i16-else(f) [ (*a Int -- *a I16 ) *a Int -- *a I16 ] { i16-if(id,f) }
+    def i16? [ Int -- Maybe(I16) ] { i16-if(Some, drop None) }
+
+    def i8 [ Int -- I8 ] { i8-clamp }
+    def i8-unsafe [ Int -- I8 ] { i64-unsafe i8-unsafe }
+    def i8-clamp [ Int -- I8 ] { I8.Min I8.Max on2:int clamp i8-unsafe }
+    def i8-if(f,g) [ (*a I8 -- *b, *a Int -- *b) *a Int -- *b ] {
+        dup I8.Min I8.Max on2:int in-range if(i8-unsafe f, g)
+    }
+    def i8-else(f) [ (*a Int -- *a I8 ) *a Int -- *a I8 ] { i8-if(id,f) }
+    def i8? [ Int -- Maybe(I8) ] { i8-if(Some, drop None) }
+
+    def u64 [ Int -- U64 ] { u64-wrap }
+    def u64-if(f,g) [ (*a U64 -- *b, *a Int -- *b) *a Int -- *b ] {
+        dup 0 U64.Max int in-range if(u64-wrap f, g)
+    }
+    def u64-else(f) [ (*a Int -- *a U64) *a Int -- *a U64 ] { u64-if(id, f) }
+    def u64? [ Int -- Maybe(U64) ] { u64-if(Some, drop None) }
+    def u64-wrap  [ Int -- U64 ] { prim-int-to-u64 }
+    def u64-clamp [ Int -- U64 ] { 0 U64.Max int clamp u64-wrap }
+
+    def u32 [ Int -- U32 ] { u32-wrap }
+    def u32-if(f,g) [ (*a U32 -- *b, *a Int -- *b ) *a Int -- *b ] {
+        dup 0 U32.Max int in-range if(u32-wrap f, g)
+    }
+    def u32-else(f) [ (*a Int -- *a U32 ) *a Int -- *a U32 ] { u32-if(id, f) }
+    def u32? [ Int -- Maybe(U32) ] { u32-if(Some, drop None) }
+    def u32-wrap   [ Int -- U32 ] { u64-wrap u32-wrap }
+    def u32-clamp  [ Int -- U32 ] { 0 U32.Max int clamp u32-wrap }
+
+    def u16 [ Int -- U16 ] { u16-wrap }
+    def u16-if(f,g) [ (*a U16 -- *b, *a Int -- *b ) *a Int -- *b ] {
+        dup 0 0xFFFF in-range if(u16-wrap f, g)
+    }
+    def u16-else(f) [ (*a Int -- *a U16 ) *a Int -- *a U16 ] { u16-if(id, f) }
+    def u16? [ Int -- Maybe(U16) ] { u16-if(Some, drop None) }
+    def u16-clamp  [ Int -- U16 ] { 0 0xFFFF clamp u16-wrap }
+    def u16-wrap  [ Int -- U16 ] { u64-wrap u16-wrap }
+
+    def u8 [ Int -- U8 ] { u8-wrap }
+    def u8-if(f,g) [ (*a U8 -- *b, *a Int -- *b ) *a Int -- *b ] {
+        dup 0 255 in-range if(u8-wrap f, g)
+    }
+    def u8-else(f) [ (*a Int -- *a U8 ) *a Int -- *a U8 ] { u8-if(id, f) }
+    def u8? [ Int -- Maybe(U8) ] { u8-if(Some, drop None) }
+    def u8-clamp  [ Int -- U8 ] { 0 255 clamp u8-wrap }
+    def u8-wrap   [ Int -- U8 ] { u64-wrap u8-wrap }
+
+    def repr;  [ +Str |- Int -- ] { str ; }
+    def int;   [ +Str |- Int -- ] { str ; }
+    def dec;   [ +Str |- Int -- ] { sign?; dec; }
+    def bin;   [ +Str |- Int -- ] { sign?; bin; }
+    def oct;   [ +Str |- Int -- ] { sign?; oct; }
+    def hex;   [ +Str |- Int -- ] { sign?; hex; }
+    def sign?; [ +Str |- Int -- Nat ] { dup 0< then("-" ; negate) nat-unsafe }
+    def sign;  [ +Str |- Int -- Nat ] { dup 0< if("-" ; negate, "+" ;) nat-unsafe }
+}
+
+||| Natural numbers, AKA unsigned integers. Unbounded integers starting from 0.
+||| The type for integer literals tagged with <b>u</b>, e.g. <b>0u 1u 2u ...</b>
+inline patch Nat {
+    def succ [ Nat -- Nat ] { 1+ }
+    def pred [ Nat -- Nat ] { 1- nat-clamp }
+    def 1+ [ Nat -- Nat ] { 1u + }
+    def 1- [ Nat -- Int ] { 1 - }
+
+    def negate [ Nat -- Int ] { 0 swap - }
+    def abs    [ Nat -- Nat ] { }
+
+    def int [ Nat -- Int ] { prim-nat-to-int }
+    def i64 [ Nat -- I64 ] { int i64 }
+    def i32 [ Nat -- I32 ] { int i32 }
+    def i16 [ Nat -- I16 ] { int i16 }
+    def i8  [ Nat -- I8  ] { int i8  }
+
+    def nat [ Nat -- Nat ] { }
+    def u64 [ Nat -- U64 ] { u64-wrap }
+    def u32 [ Nat -- U32 ] { u32-wrap }
+    def u16 [ Nat -- U16 ] { u16-wrap }
+    def u8  [ Nat -- U8  ] { u8-wrap  }
+
+    def f64 [ Nat -- F64 ] { int f64 }
+    def f32 [ Nat -- F32 ] { int f32 }
+    def str [ Nat -- Str ] { int str }
+
+    def i64? [ Nat -- Maybe(I64) ] { int i64? }
+    def i32? [ Nat -- Maybe(I32) ] { int i32? }
+    def i16? [ Nat -- Maybe(I16) ] { int i16? }
+    def i8?  [ Nat -- Maybe(I8)  ] { int i8?  }
+
+    def u64? [ Nat -- Maybe(U64) ] { int u64? }
+    def u32? [ Nat -- Maybe(U32) ] { int u32? }
+    def u16? [ Nat -- Maybe(U16) ] { int u16? }
+    def u8?  [ Nat -- Maybe(U8)  ] { int u8?  }
+
+    def i64-unsafe [ Nat -- I64 ] { int i64-unsafe }
+    def i32-unsafe [ Nat -- I32 ] { int i32-unsafe }
+    def i16-unsafe [ Nat -- I16 ] { int i16-unsafe }
+    def i8-unsafe  [ Nat -- I8  ] { int i8-unsafe  }
+
+    def u64-wrap [ Nat -- U64 ] { int u64-wrap }
+    def u32-wrap [ Nat -- U32 ] { int u32-wrap }
+    def u16-wrap [ Nat -- U16 ] { int u16-wrap }
+    def u8-wrap  [ Nat -- U8  ] { int u8-wrap  }
+
+    def i64-clamp [ Nat -- I64 ] { int i64-clamp }
+    def i32-clamp [ Nat -- I32 ] { int i32-clamp }
+    def i16-clamp [ Nat -- I16 ] { int i16-clamp }
+    def i8-clamp  [ Nat -- I8  ] { int i8-clamp  }
+
+    def u64-clamp [ Nat -- U64 ] { int u64-clamp }
+    def u32-clamp [ Nat -- U32 ] { int u32-clamp }
+    def u16-clamp [ Nat -- U16 ] { int u16-clamp }
+    def u8-clamp  [ Nat -- U8  ] { int u8-clamp  }
+
+    def u8-if(f,g) [ (*a U8 -- *b, *a Nat -- *b) *a Nat -- *b ] {
+        dup 255u <= if(u8-wrap f, g)
+    }
+    def u8-else(g) [ (*a Nat -- *a U8) *a Nat -- *a U8 ] { u8-if(id,g) }
+
+    def repr; [ +Str |- Nat -- ] { int repr; "u"; }
+    def int;  [ +Str |- Nat -- ] { int int; }
+    def dec;  [ +Str |- Nat -- ] { Base.Dec digits; }
+    def hex;  [ +Str |- Nat -- ] { "0x"; Base.Hex digits; }
+    def oct;  [ +Str |- Nat -- ] { "0o"; Base.Oct digits; }
+    def bin;  [ +Str |- Nat -- ] { "0b"; Base.Bin digits; }
+}
+
+inline patch I64 {
+    def add-unsafe [ I64 I64 -- I64 ] { prim-i64-add }
+    def sub-unsafe [ I64 I64 -- I64 ] { prim-i64-sub }
+    def mul-unsafe [ I64 I64 -- I64 ] { prim-i64-mul }
+    def div-unsafe [ I64 I64 -- I64 ] { prim-i64-div }
+    def mod-unsafe [ I64 I64 -- I64 ] { prim-i64-mod }
+    def divmod-unsafe [ I64 I64 -- I64 I64 ] { dup2 dip2(div-unsafe) mod-unsafe }
+
+    def add-clamp [ I64 I64 -- I64 ] { on2:int + i64-clamp }
+    def sub-clamp [ I64 I64 -- I64 ] { on2:int - i64-clamp }
+    def mul-clamp [ I64 I64 -- I64 ] { on2:int * i64-clamp }
+    def div-clamp [ I64 I64 -- I64 ] { on2:int div i64-clamp }
+    def mod-clamp [ I64 I64 -- I64 ] { divmod-clamp nip }
+    def divmod-clamp [ I64 I64 -- I64 I64 ] { dup2 div-clamp sip(mul-unsafe sub-unsafe) swap }
+
+    def Min [ I64 ] { -0x8000000000000000i64 }
+    def Max [ I64 ] {  0x7FFFFFFFFFFFFFFFi64 }
+    def succ [ I64 -- I64 ] { dup I64.Max < then(1i64 add-unsafe) }
+    def pred [ I64 -- I64 ] { dup I64.Min > then(1i64 sub-unsafe) }
+    def succ-unsafe [ I64 -- I64 ] { 1i64 add-unsafe }
+    def pred-unsafe [ I64 -- I64 ] { 1i64 sub-unsafe }
+
+    def negate [ I64 -- Int ] { int negate }
+    def abs    [ I64 -- U64 ] { int abs u64-wrap }
+
+    def int [ I64 -- Int ] { prim-i64-to-int }
+    def i64 [ I64 -- I64 ] { }
+    def str [ I64 -- Str ] { int str }
+    def f64 [ I64 -- F64 ] { int f64 }
+    def f32 [ I64 -- F32 ] { int f32 }
+
+    def i32 [ I64 -- I32 ] { i32-clamp }
+    def i32-unsafe [ I64 -- I32 ] { prim-i64-to-i32 }
+    def i32-clamp [ I64 -- I32 ] { I32.Min I32.Max on2:i64 clamp i32-unsafe }
+    def i32-if(f,g) [ (*a I32 -- *b, *a I64 -- *b)  *a I64 -- *b ] {
+        dup I32.Min I32.Max on2:i64 in-range if(i32-unsafe f, g)
+    }
+    def i32-else(g) [ (*a I64 -- *a I32) *a I64 -- *a I32 ] { i32-if(id,g) }
+    def i32? [ I64 -- Maybe(I32) ] { i32-if(Some, drop None) }
+
+    def i16 [ I64 -- I16 ] { i16-clamp }
+    def i16-unsafe [ I64 -- I16 ] { prim-i64-to-i16 }
+    def i16-clamp [ I64 -- I16 ] { I16.Min I16.Max on2:i64 clamp i16-unsafe }
+    def i16-if(f,g) [ (*a I16 -- *b, *a I64 -- *b) *a I64 -- *b ] {
+        dup I16.Min I16.Max on2:i64 in-range if(i16-unsafe f, g)
+    }
+    def i16-else(g) [ (*a I64 -- *a I16) *a I64 -- *a I16 ] { i16-if(id,g) }
+    def i16? [ I64 -- Maybe(I16) ] { i16-if(Some, drop None) }
+
+    def i8 [ I64 -- I8 ] { i8-clamp }
+    def i8-unsafe [ I64 -- I8 ] { prim-i64-to-i8 }
+    def i8-clamp [ I64 -- I8 ] { I8.Min I8.Max on2:i64 clamp i8-unsafe }
+    def i8-if(f,g) [ (*a I8 -- *b, *a I64 -- *b) *a I64 -- *b ] {
+        dup I8.Min I8.Max on2:i64 in-range if(i8-unsafe f, g)
+    }
+    def i8-else(g) [ (*a I64 -- *a I8) *a I64 -- *a I8 ] { i8-if(id,g) }
+    def i8? [ I64 -- Maybe(I8) ] { i8-if(Some, drop None) }
+
+    def nat [ I64 -- Nat ] { int nat }
+    def nat-clamp [ I64 -- Nat ] { int nat-clamp }
+    def nat-if(f,g) [ ( *a Nat -- *b, *a I64 -- *b ) *a I64 -- *b ] { dup 0< if(g, nat-unsafe f) }
+    def nat-else(g) [ ( *a I64 -- *a Nat ) *a I64 -- *a Nat ] { nat-if(id,g) }
+    def nat-unsafe [ I64 -- Nat ] { int nat-unsafe }
+    def nat? [ I64 -- Maybe(Nat) ] { int nat? }
+
+    def u64 [ I64 -- U64 ] { int u64 }
+    def u32 [ I64 -- U32 ] { int u32 }
+    def u16 [ I64 -- U16 ] { int u16 }
+    def u8  [ I64 -- U8  ] { int u8  }
+
+    def u64-clamp [ I64 -- U64 ] { int u64-clamp }
+    def u32-clamp [ I64 -- U32 ] { int u32-clamp }
+    def u16-clamp [ I64 -- U16 ] { int u16-clamp }
+    def u8-clamp  [ I64 -- U8  ] { int u8-clamp  }
+
+    def u64-wrap [ I64 -- U64 ] { int u64-wrap }
+    def u32-wrap [ I64 -- U32 ] { int u32-wrap }
+    def u16-wrap [ I64 -- U16 ] { int u16-wrap }
+    def u8-wrap  [ I64 -- U8  ] { int u8-wrap  }
+
+    ||| Construct F64 via I64 bit representation.
+    def f64-bits [ I64 -- F64 ] { 8u +Buffer.New 0u i64! 0u f64@ rdrop }
+
+    def repr; [ +Str |- I64 -- ] { int; "i64"; }
+    def int;  [ +Str |- I64 -- ] { int int; }
+}
+
+inline patch I32 {
+    def add-unsafe [ I32 I32 -- I32 ] { on2:i64 add-unsafe i32-unsafe }
+    def sub-unsafe [ I32 I32 -- I32 ] { on2:i64 sub-unsafe i32-unsafe }
+    def mul-unsafe [ I32 I32 -- I32 ] { on2:i64 mul-unsafe i32-unsafe }
+    def div-unsafe [ I32 I32 -- I32 ] { on2:int div i32-unsafe }
+    def mod-unsafe [ I32 I32 -- I32 ] { on2:int mod i32-unsafe }
+    def divmod-unsafe [ I32 I32 -- I32 I32 ] {
+        on2:int divmod on2:i32-unsafe
+    }
+
+    def add-clamp [ I32 I32 -- I32 ] { on2:i64 add-unsafe i32-clamp }
+    def sub-clamp [ I32 I32 -- I32 ] { on2:i64 sub-unsafe i32-clamp }
+    def mul-clamp [ I32 I32 -- I32 ] { on2:i64 mul-unsafe i32-clamp }
+    def div-clamp [ I32 I32 -- I32 ] { on2:int div i32-clamp }
+    def mod-clamp [ I32 I32 -- I32 ] { divmod-unsafe nip }
+    def divmod-clamp [ I32 I32 -- I32 I32 ] {
+        dup2 div-clamp sip(mul-unsafe sub-unsafe) swap
+    }
+
+    def Min  [ I32 ] { -0x80000000i32 }
+    def Max  [ I32 ] {  0x7FFFFFFFi32 }
+    def succ [ I32 -- I32 ] { 1i32 add-clamp }
+    def pred [ I32 -- I32 ] { 1i32 sub-clamp }
+
+    def negate [ I32 -- Int ] { int negate }
+    def abs    [ I32 -- U32 ] { int abs u32-wrap }
+
+    def int [ I32 -- Int ] { i64 int }
+    def i64 [ I32 -- I64 ] { prim-i32-to-i64 }
+    def f32 [ I32 -- F32 ] { int f32 }
+    def f64 [ I32 -- F64 ] { int f64 }
+
+    def i16-clamp [ I32 -- I16 ] { i64 i16-clamp }
+    def i8-clamp  [ I32 -- I8  ] { i64 i8-clamp }
+
+    def i16-unsafe [ I32 -- I16 ] { i64 i16-unsafe }
+    def i8-unsafe  [ I32 -- I8  ] { i64 i8-unsafe }
+
+    def nat-clamp [ I32 -- Nat ] { i64 nat-clamp }
+    def u64-clamp [ I32 -- U64 ] { i64 u64-clamp }
+    def u32-clamp [ I32 -- U32 ] { i64 u32-clamp }
+    def u16-clamp [ I32 -- U16 ] { i64 u16-clamp }
+    def u8-clamp  [ I32 -- U8  ] { i64 u8-clamp }
+
+    def u64-wrap [ I32 -- U64 ] { i64 u64-wrap }
+    def u32-wrap [ I32 -- U32 ] { i64 u32-wrap }
+    def u16-wrap [ I32 -- U16 ] { i64 u16-wrap }
+    def u8-wrap  [ I32 -- U8  ] { i64 u8-wrap }
+
+    ||| Construct F32 via I32 bit representation.
+    def f32-bits [ I32 -- F32 ] { 4u +Buffer.New 0u i32! 0u f32@ rdrop }
+
+    def repr; [ +Str |- I32 -- ] { int; "i32"; }
+    def int;  [ +Str |- I32 -- ] { int int; }
+}
+
+inline patch I16 {
+    def Min [ I16 ] { -0x8000i16 }
+    def Max [ I16 ] {  0x7FFFi16 }
+    def succ [ I16 -- I16 ] { 1i16 add-clamp }
+    def pred [ I16 -- I16 ] { 1i16 sub-clamp }
+
+    def add-unsafe [ I16 I16 -- I16 ] { on2:i64 add-unsafe i16-unsafe }
+    def sub-unsafe [ I16 I16 -- I16 ] { on2:i64 sub-unsafe i16-unsafe }
+    def mul-unsafe [ I16 I16 -- I16 ] { on2:i64 mul-unsafe i16-unsafe }
+    def div-unsafe [ I16 I16 -- I16 ] { on2:i64 div-unsafe i16-unsafe }
+    def mod-unsafe [ I16 I16 -- I16 ] { on2:i64 mod-unsafe i16-unsafe }
+    def divmod-unsafe [ I16 I16 -- I16 I16 ] { on2:i64 divmod-unsafe on2:i16-unsafe }
+
+    def add-clamp [ I16 I16 -- I16 ] { on2:i64 add-unsafe i16-clamp }
+    def sub-clamp [ I16 I16 -- I16 ] { on2:i64 sub-unsafe i16-clamp }
+    def mul-clamp [ I16 I16 -- I16 ] { on2:i64 mul-unsafe i16-clamp }
+    def div-clamp [ I16 I16 -- I16 ] { on2:i64 div-unsafe i16-clamp }
+    def mod-clamp [ I16 I16 -- I16 ] { divmod-clamp nip }
+    def divmod-clamp [ I16 I16 -- I16 I16 ] {
+        dup2 div-clamp sip(mul-unsafe sub-unsafe) swap
+    }
+
+    def negate [ I16 -- Int ] { int negate }
+    def abs    [ I16 -- U16 ] { int abs u16 }
+
+    def int [ I16 -- Int ] { i64 int }
+    def i64 [ I16 -- I64 ] { prim-i16-to-i64 }
+    def i32 [ I16 -- I32 ] { i64 i32-unsafe }
+    def f64 [ I16 -- F64 ] { int f64 }
+    def f32 [ I16 -- F32 ] { int f32 }
+
+    def i8-clamp [ I16 -- I8 ] { i64 i8-clamp }
+    def i8-unsafe [ I16 -- I8 ] { i64 i8-unsafe }
+
+    def nat-clamp [ I16 -- Nat ] { i64 nat-clamp }
+    def u64-clamp [ I16 -- U64 ] { i64 u64-clamp }
+    def u32-clamp [ I16 -- U32 ] { i64 u32-clamp }
+    def u16-clamp [ I16 -- U16 ] { i64 u16-clamp }
+    def u8-clamp  [ I16 -- U8  ] { i64 u8-clamp  }
+
+    def u64-wrap [ I16 -- U64 ] { i64 u64-wrap }
+    def u32-wrap [ I16 -- U32 ] { i64 u32-wrap }
+    def u16-wrap [ I16 -- U16 ] { i64 u16-wrap }
+    def u8-wrap  [ I16 -- U8  ] { i64 u8-wrap  }
+
+    def repr; [ +Str |- I16 -- ] { int; "i16"; }
+    def int;  [ +Str |- I16 -- ] { int int; }
+}
+
+inline patch I8 {
+    def Min [ I8 ] { -0x80i8 }
+    def Max [ I8 ] {  0x7Fi8 }
+    def succ [ I8 -- I8 ] { 1i8 add-clamp }
+    def pred [ I8 -- I8 ] { 1i8 sub-clamp }
+
+    def add-unsafe [ I8 I8 -- I8 ] { on2:i64 add-unsafe i8-unsafe }
+    def sub-unsafe [ I8 I8 -- I8 ] { on2:i64 sub-unsafe i8-unsafe }
+    def mul-unsafe [ I8 I8 -- I8 ] { on2:i64 mul-unsafe i8-unsafe }
+    def div-unsafe [ I8 I8 -- I8 ] { on2:i64 div-unsafe i8-unsafe }
+    def mod-unsafe [ I8 I8 -- I8 ] { on2:i64 mod-unsafe i8-unsafe }
+    def divmod-unsafe [ I8 I8 -- I8 I8 ] { on2:i64 divmod-unsafe on2:i8-unsafe }
+
+    def add-clamp [ I8 I8 -- I8 ] { on2:i64 add-unsafe i8-clamp }
+    def sub-clamp [ I8 I8 -- I8 ] { on2:i64 sub-unsafe i8-clamp }
+    def mul-clamp [ I8 I8 -- I8 ] { on2:i64 mul-unsafe i8-clamp }
+    def div-clamp [ I8 I8 -- I8 ] { on2:i64 div-unsafe i8-clamp }
+    def mod-clamp [ I8 I8 -- I8 ] { divmod-clamp nip }
+    def divmod-clamp [ I8 I8 -- I8 I8 ] {
+        dup2 div-clamp sip(mul-unsafe sub-unsafe) swap
+    }
+
+    def negate [ I8 -- Int ] { int negate }
+    def abs    [ I8 -- U8 ] { int abs u8-wrap }
+
+    def int [ I8 -- Int ] { i64 int }
+    def i64 [ I8 -- I64 ] { prim-i8-to-i64 }
+    def i32 [ I8 -- I32 ] { i64 i32-unsafe }
+    def i16 [ I8 -- I16 ] { i64 i16-unsafe }
+    def f64 [ I8 -- F64 ] { int f64 }
+    def f32 [ I8 -- F32 ] { int f32 }
+
+    def nat-clamp [ I8 -- Nat ] { i64 nat-clamp }
+    def u64-clamp [ I8 -- U64 ] { i64 u64-clamp }
+    def u32-clamp [ I8 -- U32 ] { i64 u32-clamp }
+    def u16-clamp [ I8 -- U16 ] { i64 u16-clamp }
+    def u8-clamp  [ I8 -- U8  ] { i64 u8-clamp  }
+
+    def u64-wrap [ I8 -- U64 ] { i64 u64-wrap }
+    def u32-wrap [ I8 -- U32 ] { i64 u32-wrap }
+    def u16-wrap [ I8 -- U16 ] { i64 u16-wrap }
+    def u8-wrap  [ I8 -- U8  ] { i64 u8-wrap  }
+
+    def repr; [ +Str |- I8 -- ] { int; "i8"; }
+    def int;  [ +Str |- I8 -- ] { int int; }
+}
+
+inline patch U64 {
+    def add-wrap [ U64 U64 -- U64 ] { prim-u64-add }
+    def sub-wrap [ U64 U64 -- U64 ] { prim-u64-sub }
+    def mul-wrap [ U64 U64 -- U64 ] { prim-u64-mul }
+
+    def add-clamp [ U64 U64 -- U64 ] { on2:int + u64-clamp }
+    def sub-clamp [ U64 U64 -- U64 ] { on2:int - u64-clamp }
+    def mul-clamp [ U64 U64 -- U64 ] { on2:int * u64-clamp }
+
+    def Max [ U64 ] { -1 u64-wrap }
+    def Min [ U64 ] { 0u64 }
+    def succ [ U64 -- U64 ] { 1u64 add-clamp }
+    def pred [ U64 -- U64 ] { 1u64 sub-clamp }
+
+    def and [ U64 U64 -- U64 ] { prim-u64-and }
+    def or  [ U64 U64 -- U64 ] { prim-u64-or  }
+    def xor [ U64 U64 -- U64 ] { prim-u64-xor }
+    def lshift [ U64 U64 -- U64 ] { prim-u64-shl }
+    def rshift [ U64 U64 -- U64 ] { prim-u64-shr }
+
+    def negate [ U64 -- Int ] { int negate }
+    def abs    [ U64 -- U64 ] { }
+
+    def int [ U64 -- Int ] { prim-u64-to-int }
+    def i64 [ U64 -- I64 ] { int i64 }
+    def i32 [ U64 -- I32 ] { int i32 }
+    def i16 [ U64 -- I16 ] { int i16 }
+    def i8  [ U64 -- I8  ] { int i8  }
+
+    def nat [ U64 -- Nat ] { int nat-unsafe }
+    def f32 [ U64 -- F32 ] { prim-u64-to-f32 }
+    def f64 [ U64 -- F64 ] { prim-u64-to-f64 }
+
+    def u64 [ U64 -- U64 ] { }
+
+    def u32 [ U64 -- U32 ] { u32-wrap }
+    def u32-wrap [ U64 -- U32 ] { prim-u64-to-u32 }
+    def u32-clamp [ U64 -- U32 ] { U32.Max u64 min u32-wrap }
+    def u32-if(f,g) [ (*a U32 -- *b, *a U64 -- *b) *a U64 -- *b ] {
+        dup U32.Max u64 <= if(u32-wrap f, g)
+    }
+    def u32-else(g) [ (*a U64 -- *a U32) *a U64 -- *a U32 ] { u32-if(id,g) }
+    def u32? [ U64 -- Maybe(U32) ] { u32-if(Some, drop None) }
+
+    def u16 [ U64 -- U16 ] { u16-wrap }
+    def u16-if(f,g) [ (*a U16 -- *b, *a U64 -- *b) *a U64 -- *b ] {
+        dup 0xFFFFu64 <= if(u16-wrap f,g)
+    }
+    def u16-else(g) [ (*a U64 -- *a U16) *a U64 -- *a U16 ] { u16-if(id,g) }
+    def u16? [ U64 -- Maybe(U16) ] { u16-if(Some, drop None) }
+    def u16-clamp [ U64 -- U16 ] { 0xFFFFu64 min u16-wrap }
+    def u16-wrap  [ U64 -- U16 ] { prim-u64-to-u16 }
+
+    def u8 [ U64 -- U8 ] { u8-wrap }
+    def u8-if(f,g) [ (*a U8 -- *b, *a U64 -- *b) *a U64 -- *b ] {
+        dup 0u64 255u64 in-range if(u8-wrap f, g)
+    }
+    def u8-else(g) [ (*a U64 -- *a U8) *a U64 -- *a U8 ] { u8-if(id, g) }
+    def u8? [ U64 -- Maybe(U8) ] { u8-if(Some, drop None) }
+    def u8-clamp  [ U64 -- U8 ] { 255u64 min u8-wrap }
+    def u8-wrap   [ U64 -- U8 ] { prim-u64-to-u8 }
+
+    ||| Construct F64 via U64 bit representation.
+    def f64-bits [ U64 -- F64 ] { 8u +Buffer.New 0u u64! 0u f64@ rdrop }
+
+    def repr; [ +Str |- U64 -- ] { int; "u64"; }
+    def int;  [ +Str |- U64 -- ] { nat int; }
+    def dec;  [ +Str |- U64 -- ] { nat dec; }
+    def hex;  [ +Str |- U64 -- ] { nat hex; }
+    def oct;  [ +Str |- U64 -- ] { nat oct; }
+}
+
+inline patch U32 {
+    def Max  [ U32 ] { 0xFFFFFFFFu32 }
+    def Min  [ U32 ] { 0u32 }
+    def succ [ U32 -- U32 ] { 1u32 add-clamp }
+    def pred [ U32 -- U32 ] { 1u32 sub-clamp }
+
+    def add-wrap [ U32 U32 -- U32 ] { on2:u64 add-wrap u32-wrap }
+    def sub-wrap [ U32 U32 -- U32 ] { on2:u64 sub-wrap u32-wrap }
+    def mul-wrap [ U32 U32 -- U32 ] { on2:u64 mul-wrap u32-wrap }
+
+    def add-clamp [ U32 U32 -- U32 ] { on2:u64 add-wrap u32-clamp }
+    def sub-clamp [ U32 U32 -- U32 ] { on2:u64 sub-clamp u32-wrap }
+    def mul-clamp [ U32 U32 -- U32 ] { on2:u64 mul-wrap u32-clamp }
+
+    def and [ U32 U32 -- U32 ] { on2:u64 and u32-wrap }
+    def or  [ U32 U32 -- U32 ] { on2:u64 or  u32-wrap }
+    def xor [ U32 U32 -- U32 ] { on2:u64 xor u32-wrap }
+    def lshift [ U32 U32 -- U32 ] { on2:u64 lshift u32-wrap }
+    def rshift [ U32 U32 -- U32 ] { on2:u64 rshift u32-wrap }
+
+    def negate [ U32 -- Int ] { int negate }
+    def abs    [ U32 -- U32 ] { }
+
+    def u64 [ U32 -- U64 ] { prim-u32-to-u64 }
+    def i64 [ U32 -- I64 ] { int i64-unsafe }
+    def int [ U32 -- Int ] { u64 int }
+    def nat [ U32 -- Nat ] { u64 nat }
+    def f32 [ U32 -- F32 ] { nat f32 }
+    def f64 [ U32 -- F64 ] { nat f64 }
+
+    def u16-if(f,g) [ (*a U16 -- *b, *a U32 -- *b) *a U32 -- *b ] {
+        dup 0xFFFFu32 <= if(u16-wrap f,g)
+    }
+    def u16-else(g) [ (*a U32 -- *a U16) *a U32 -- *a U16 ] { u16-if(id,g) }
+    def u16? [ U64 -- Maybe(U16) ] { u16-if(Some, drop None) }
+    def u16-clamp [ U32 -- U16 ] { 0xFFFFu32 min u16-wrap }
+    def u16-wrap  [ U32 -- U16 ] { u64 u16-wrap }
+
+    def u8-if(f,g) [ (*a U8 -- *b, *a U32 -- *b) *a U32 -- *b ] {
+        dup 0xFFu32 <= if(u8-wrap f, g)
+    }
+    def u8-else(g) [ (*a U32 -- *a U8) *a U32 -- *a U8 ] { u8-if(id, g) }
+    def u8-wrap [ U32 -- U8 ] { u64 u8-wrap }
+    def u8-clamp [ U32 -- U8 ] { u64 u8-clamp }
+    def u8? [ U32 -- Maybe(U8) ] { u64 u8? }
+
+    ||| Construct F32 via U32 bit representation.
+    def f32-bits [ U32 -- F32 ] { 4u +Buffer.New 0u u32! 0u f32@ rdrop }
+
+    def repr; [ +Str |- U32 -- ] { int; "u32"; }
+    def int;  [ +Str |- U32 -- ] { nat int; }
+    def dec;  [ +Str |- U32 -- ] { nat dec; }
+    def hex;  [ +Str |- U32 -- ] { nat hex; }
+    def oct;  [ +Str |- U32 -- ] { nat oct; }
+}
+
+inline patch U16 {
+    def Max  [ U16 ] { 0xFFFFu16 }
+    def Min  [ U16 ] { 0u16 }
+    def succ [ U16 -- U16 ] { 1u16 add-clamp }
+    def pred [ U16 -- U16 ] { 1u16 sub-clamp }
+
+    def add-wrap [ U16 U16 -- U16 ] { on2:u64 add-wrap u16-wrap }
+    def sub-wrap [ U16 U16 -- U16 ] { on2:u64 sub-wrap u16-wrap }
+    def mul-wrap [ U16 U16 -- U16 ] { on2:u64 mul-wrap u16-wrap }
+
+    def add-clamp [ U16 U16 -- U16 ] { on2:u64 add-wrap u16-clamp }
+    def sub-clamp [ U16 U16 -- U16 ] { on2:u64 sub-clamp u16-wrap }
+    def mul-clamp [ U16 U16 -- U16 ] { on2:u64 mul-wrap u16-clamp }
+
+    def and [ U16 U16 -- U16 ] { on2:u64 and u16-wrap }
+    def or  [ U16 U16 -- U16 ] { on2:u64 or  u16-wrap }
+    def xor [ U16 U16 -- U16 ] { on2:u64 xor u16-wrap }
+    def lshift [ U16 U16 -- U16 ] { on2:u64 lshift u16-wrap }
+    def rshift [ U16 U16 -- U16 ] { on2:u64 rshift u16-wrap }
+
+    def negate [ U16 -- Int ] { int negate }
+    def abs    [ U16 -- U16 ] { }
+
+    def u64 [ U16 -- U64 ] { prim-u16-to-u64 }
+    def u32 [ U16 -- U32 ] { u64 u32-wrap }
+    def int [ U16 -- Int ] { u64 int }
+    def i64 [ U16 -- I64 ] { u64 i64 }
+    def i32 [ U16 -- I32 ] { int i32 }
+    def nat [ U16 -- Nat ] { u64 nat }
+    def f32 [ U16 -- F32 ] { nat f32 }
+    def f64 [ U16 -- F64 ] { nat f64 }
+
+    def u8-if(f,g) [ (*a U8 -- *b, *a U16 -- *b) *a U16 -- *b ] {
+        dup 0xFFu16 <= if(u8-wrap f, g)
+    }
+    def u8-else(g) [ (*a U16 -- *a U8) *a U16 -- *a U8 ] { u8-if(id, g) }
+    def u8-wrap [ U16 -- U8 ] { u64 u8-wrap }
+    def u8-clamp [ U16 -- U8 ] { u64 u8-clamp }
+    def u8? [ U16 -- Maybe(U8) ] { u64 u8? }
+
+    def repr; [ +Str |- U16 -- ] { int; "u16"; }
+    def int;  [ +Str |- U16 -- ] { nat int; }
+    def dec;  [ +Str |- U16 -- ] { nat dec; }
+    def hex;  [ +Str |- U16 -- ] { nat hex; }
+    def oct;  [ +Str |- U16 -- ] { nat oct; }
+}
+
+inline patch U8 {
+    def Max  [ U8 ] { 255u8 }
+    def Min  [ U8 ] { 0u8 }
+    def succ [ U8 -- U8 ] { nat 1+ u8-clamp }
+    def pred [ U8 -- U8 ] { int 1- u8-clamp }
+
+    def add-wrap [ U8 U8 -- U8 ] { on2:u64 add-wrap u8-wrap }
+    def sub-wrap [ U8 U8 -- U8 ] { on2:u64 sub-wrap u8-wrap }
+    def mul-wrap [ U8 U8 -- U8 ] { on2:u64 mul-wrap u8-wrap }
+
+    def add-clamp [ U8 U8 -- U8 ] { on2:u64 add-wrap u8-clamp }
+    def sub-clamp [ U8 U8 -- U8 ] { on2:u64 sub-wrap u8-clamp }
+    def mul-clamp [ U8 U8 -- U8 ] { on2:u64 mul-wrap u8-clamp }
+
+    def and [ U8 U8 -- U8 ] { on2:u64 and u8-wrap }
+    def or  [ U8 U8 -- U8 ] { on2:u64 or  u8-wrap }
+    def xor [ U8 U8 -- U8 ] { on2:u64 xor u8-wrap }
+    def lshift [ U8 U8 -- U8 ] { on2:u64 lshift u8-wrap }
+    def rshift [ U8 U8 -- U8 ] { on2:u64 rshift u8-wrap }
+
+    def negate [ U8 -- Int ] { int negate }
+    def abs    [ U8 -- U8 ] { }
+
+    def int [ U8 -- Int ] { u64 int }
+    def nat [ U8 -- Nat ] { u64 nat }
+    def i64 [ U8 -- I64 ] { int i64-unsafe }
+    def i32 [ U8 -- I32 ] { int i32-unsafe }
+    def i16 [ U8 -- I16 ] { int i16-unsafe }
+    def u64 [ U8 -- U64 ] { prim-u8-to-u64 }
+    def u32 [ U8 -- U32 ] { u64 u32-wrap }
+    def u16 [ U8 -- U16 ] { u64 u16-wrap }
+    def u8  [ U8 -- U8  ] { }
+    def f32 [ U8 -- F32 ] { nat f32 }
+    def f64 [ U8 -- F64 ] { nat f64 }
+
+    def i8-unsafe [ U8 -- I8 ] { int i8-unsafe }
+    def i8-clamp  [ U8 -- I8 ] { int i8-clamp  }
+    def i8?       [ U8 -- Maybe(I8) ] { int i8? }
+
+    def repr; [ +Str |- U8 -- ] { int; "u8"; }
+    def int;  [ +Str |- U8 -- ] { nat int; }
+    def dec;  [ +Str |- U8 -- ] { nat dec; }
+    def hex;  [ +Str |- U8 -- ] { nat hex; }
+    def oct;  [ +Str |- U8 -- ] { nat oct; }
+}
+
+inline patch F32 {
+
+    def negate [ F32 -- F32 ] { 0.0 f32 swap - }
+    def invert [ F32 -- F32 ] { 1.0 f32 swap / }
+
+    def f32 [ F32 -- F32 ] { }
+    def f64 [ F32 -- F64 ] { prim-f32-to-f64 }
+    def str [ F32 -- Str ] { prim-f32-to-str }
+    def int [ F32 -- Int ] { prim-f32-to-int }
+
+    ||| Convert degrees to radians.
+#    def radians [ +Shader(*v,*w) |- P-F32 -- P-F32 ] { P-F32.Expr("radians("; name; ")";) }
+
+    ||| Convert radians to degrees.
+ #   def degrees [ +Shader(*v,*w) |- P-F32 -- P-F32 ] { P-F32.Expr("degrees("; name; ")";) }
+
+    ||| Trigonometric sine.
+    external sin -> sinf [ F32 -- F32 ]
+
+    ||| Trigonometric cosine.
+    external cos -> cosf [ F32 -- F32 ]
+
+    ||| Trigonometric tangent.
+    external tan -> tanf [ F32 -- F32 ]
+
+    ||| Arc sine, returns an angle in the range [pi/2, pi/2].
+    external asin -> asinf [ F32 -- F32 ]
+
+    ||| Arc cosine, returns an angle in the range [0, pi].
+    external acos -> acosf [ F32 -- F32 ]
+
+    ||| Arc tangent from tangent, returns an angle in the range [-pi/2, pi/2]
+    ||| such that <b>atan tan</b> is the identity function.
+    external atan -> atanf [ F32 -- F32 ]
+
+    ||| Hyperbolic sine function.
+    external sinh -> sinhf [ F32 -- F32 ]
+
+    ||| Hyperbolic cosine function.
+    external cosh -> coshf [ F32 -- F32 ]
+
+    ||| Hyperbolic tangent function.
+    external tanh -> tanhf [ F32 -- F32 ]
+
+    ||| Arc hyperbolic sine, the inverse of sinh.
+    external asinh -> asinhf [ F32 -- F32 ]
+
+    ||| Arc hyperbolic cosine, the inverse of cosh. Undefined if input < 1.
+    external acosh -> acoshf [ F32 -- F32 ]
+
+    ||| Arc hyperbolic tangent, the inverse of tanh. Undefined if |input| >= 1.
+    external atanh -> atanhf [ F32 -- F32 ]
+
+    ||| Error function.
+    external erf -> erf [ F32 -- F32 ]
+
+    ||| Complementary error function.
+    external erfc -> erfcf [ F32 -- F32 ]
+
+    ||| The gamma function.
+    external gamma -> tgammaf [ F32 -- F32 ]
+
+    ||| The gamma logarithm function.
+    external gamma-log -> lgammaf [ F32 -- F32 ]
+
+    ||| Natural exponential function, e^x.
+    external exp -> expf [ F32 -- F32 ]
+
+    ||| Natural logarithm function, ln(x).
+    external log -> logf [ F32 -- F32 ]
+
+    ||| Binary exponential function, 2^x.
+    external exp2 -> exp2f [ F32 -- F32 ]
+
+    ||| Binary logarithm function, log2.
+    external log2 -> log2f [ F32 -- F32 ]
+
+    ||| Decimal logarithm function, log10.
+    external log10 -> log10f [ F32 -- F32 ]
+
+    ||| Squaure root functon.
+    external sqrt -> sqrtf [ F32 -- F32 ]
+
+    ||| Cube root function
+    external cbrt -> cbrtf [ F32 -- F32 ]
+
+    ||| Absolute value function.
+    external abs -> fabsf [ F32 -- F32 ]
+
+    ||| Round down to nearest integer in the direction of negative infinity.
+    external floor -> floorf [ F32 -- F32 ]
+
+    ||| Round towards zero.
+    external trunc -> truncf [ F32 -- F32 ]
+
+    ||| Round to nearest integer. In case of a tie, round away from zero.
+    external round -> roundf [ F32 -- F32 ]
+
+    ||| Round up to nearest integer in the direction of positive infinity.
+    external ceil -> ceilf [ F32 -- F32 ]
+
+    ||| Inverse square root. Defined only for numbers &gt; 0.
+    def inverse-sqrt [ F32 -- F32 ] { sqrt invert }
+
+    ||| Sign function: return 1.0 if positive, 0.0 if zero, and -1.0 if negative.
+    def sign [ F32 -- F32 ] { dup 0.0 f32 = else(1.0 f32 swap copy-sign) }
+
+    ||| <b>x y copy-sign</b> givens a float with the magnitude of <b>x</b> and the sign of <b>y</b>.
+    external copy-sign -> copysignf [ F32 F32 -- F32 ]
+
+    ||| Return fractional offset from nearest integer down. Equal to <b>dup floor -</b>.
+    def fract [ F32 -- F32 ] { dup floor - }
+
+    ||| Returns true if it's float is a NaN value.
+    # inline def is-nan? [ F32 -- Bool ] { prim-f32-isnan }
+
+    ||| Returns true if it's float is a positive or negative infinity.
+    # inline def is-inf? [ F32 -- Bool ] { prim-f32-isinf }
+
+    ||| Return bit representation of the F32 as an I32 value.
+    def i32-bits [ F32 -- I32 ] { 4u +Buffer.New 0u f32! 0u i32@ rdrop }
+
+    ||| Return bit representation of the F32 as an U32 value.
+    def u32-bits [ F32 -- U32 ] { 4u +Buffer.New 0u f32! 0u u32@ rdrop }
+
+    def repr;  [ +Str |- F32 -- ] { str ; " f32"; }
+    def float; [ +Str |- F32 -- ] { str ; }
+
+    ||| Return 0.0 for negative inputs, 1.0 for positive or zero inputs, and leave unchanged if NaN.
+    def step [ F32 -- F32 ] {
+        dup 0.0 f32 compare match {
+            { LT -> drop 0.0 f32 }
+            { EQ -> drop 1.0 f32 }
+            { GT -> drop 1.0 f32 }
+            { NC -> id }
+        }
+    }
+
+    ||| Step from 0.0 to 1.0 smoothly in the interval [0,1].
+    ||| Return 0.0 for negative inputs, 1.0 for inputs greater than 1.0, and leave unchanged if NaN.
+    def smoothstep [ F32 -- F32 ] {
+        0.0 f32 1.0 f32 clamp >t
+        @t @t * 3 t> 2 f32 * - *
+    }
+}
+
+patch [ F32 F32 ] {
+    inline def +  [ F32 F32 -- F32 ] { prim-f32-add }
+    inline def -  [ F32 F32 -- F32 ] { prim-f32-sub }
+    inline def *  [ F32 F32 -- F32 ] { prim-f32-mul }
+    inline def /  [ F32 F32 -- F32 ] { prim-f32-div }
+    inline def =  [ F32 F32 -- Bool ] { prim-f32-eq }
+    inline def <  [ F32 F32 -- Bool ] { prim-f32-lt }
+    inline def <= [ F32 F32 -- Bool ] { prim-f32-le }
+    inline def compare [ F32 F32 -- PartialComparison ] { partial-compare-via-eq-lt }
+
+    ||| Arc tangent from two sides, returns an angle in the range [-pi, pi]
+    ||| that matches the <b>y</b> and <b>x</b> coordinates given from the origin (given in that order).
+    ||| In other words, when <b>x</b> is nonzero, <b>y x atan2 tan</b> is equal to <b>y x /</b>.
+    ||| Undefined if <b>x</b> and <b>y</b> are both zero.
+    external atan2 -> atan2f [ F32 F32 -- F32 ]
+
+    ||| Get maximum of two F32 values.
+    external max -> fmaxf [ F32 F32 -- F32 ]
+
+    ||| Get minimum of two F32 values.
+    external min -> fminf [ F32 F32 -- F32 ]
+
+    ||| Return fractional modulus from division.
+    external mod -> fmodf [ F32 F32 -- F32 ]
+
+    ||| Get one F32 value to the power of another.
+    external pow -> powf [ F32 F32 -- F32 ]
+}
+
+inline patch [ F32 F32 F32 ] {
+    ||| <b>a b x lerp</b>: Linear interpolation between <b>a</b> and <b>b</b>:
+    ||| - When <b>x</b> is 0, returns <b>a</b>.
+    ||| - When <b>x</b> is 1, returns <b>b</b>.
+    ||| - Values fall on a straight line, for all <b>x</b>.
+    def lerp [ F32 F32 F32 -- F32 ] { dip(over -) * + }
+}
+
+inline patch [ Int Int F32 ] { def lerp [ Int Int F32 -- F32 ] { dip:on2:f32 lerp } }
+inline patch [ I64 I64 F32 ] { def lerp [ I64 I64 F32 -- F32 ] { dip:on2:f32 lerp } }
+inline patch [ I32 I32 F32 ] { def lerp [ I32 I32 F32 -- F32 ] { dip:on2:f32 lerp } }
+inline patch [ I16 I16 F32 ] { def lerp [ I16 I16 F32 -- F32 ] { dip:on2:f32 lerp } }
+inline patch [ I8  I8  F32 ] { def lerp [ I8  I8  F32 -- F32 ] { dip:on2:f32 lerp } }
+inline patch [ Nat Nat F32 ] { def lerp [ Nat Nat F32 -- F32 ] { dip:on2:f32 lerp } }
+inline patch [ U64 U64 F32 ] { def lerp [ U64 U64 F32 -- F32 ] { dip:on2:f32 lerp } }
+inline patch [ U32 U32 F32 ] { def lerp [ U32 U32 F32 -- F32 ] { dip:on2:f32 lerp } }
+inline patch [ U16 U16 F32 ] { def lerp [ U16 U16 F32 -- F32 ] { dip:on2:f32 lerp } }
+inline patch [ U8  U8  F32 ] { def lerp [ U8  U8  F32 -- F32 ] { dip:on2:f32 lerp } }
+inline patch [ F64 F64 F32 ] { def lerp [ F64 F64 F32 -- F64 ] { f64 lerp } }
+
+inline patch F64 {
+    def negate [ F64 -- F64 ] { 0.0 swap - }
+    def invert [ F64 -- F64 ] { 1.0 swap / }
+
+    def f64 [ F64 -- F64 ] { }
+    def f32 [ F64 -- F32 ] { prim-f64-to-f32 }
+    def str [ F64 -- Str ] { prim-f64-to-str }
+    def int [ F64 -- Int ] { prim-f64-to-int }
+
+    ||| Convert degrees to radians.
+#    def radians [ +Shader(*v,*w) |- P-F32 -- P-F32 ] { P-F32.Expr("radians("; name; ")";) }
+
+    ||| Convert radians to degrees.
+ #   def degrees [ +Shader(*v,*w) |- P-F32 -- P-F32 ] { P-F32.Expr("degrees("; name; ")";) }
+
+    ||| Trigonometric sine.
+    external sin [ F64 -- F64 ]
+
+    ||| Trigonometric cosine.
+    external cos [ F64 -- F64 ]
+
+    ||| Trigonometric tangent.
+    external tan [ F64 -- F64 ]
+
+    ||| Arc sine, returns an angle in the range [pi/2, pi/2].
+    external asin [ F64 -- F64 ]
+
+    ||| Arc cosine, returns an angle in the range [0, pi].
+    external acos [ F64 -- F64 ]
+
+    ||| Arc tangent from tangent, returns an angle in the range [-pi/2, pi/2]
+    ||| such that <b>atan tan</b> is the identity function.
+    external atan [ F64 -- F64 ]
+
+    ||| Hyperbolic sine function.
+    external sinh [ F64 -- F64 ]
+
+    ||| Hyperbolic cosine function.
+    external cosh [ F64 -- F64 ]
+
+    ||| Hyperbolic tangent function.
+    external tanh [ F64 -- F64 ]
+
+    ||| Arc hyperbolic sine, the inverse of sinh.
+    external asinh [ F64 -- F64 ]
+
+    ||| Arc hyperbolic cosine, the inverse of cosh. Undefined if input < 1.
+    external acosh [ F64 -- F64 ]
+
+    ||| Arc hyperbolic tangent, the inverse of tanh. Undefined if |input| >= 1.
+    external atanh [ F64 -- F64 ]
+
+    ||| Error function.
+    external erf [ F64 -- F64 ]
+
+    ||| Complementary error function.
+    external erfc  [ F64 -- F64 ]
+
+    ||| The gamma function.
+    external gamma -> tgamma [ F64 -- F64 ]
+
+    ||| The gamma logarithm function.
+    external gamma-log -> lgamma [ F64 -- F64 ]
+
+    ||| Natural exponential function, e^x.
+    external exp [ F64 -- F64 ]
+
+    ||| Natural logarithm function, ln(x).
+    external log [ F64 -- F64 ]
+
+    ||| Binary exponential function, 2^x.
+    external exp2 [ F64 -- F64 ]
+
+    ||| Binary logarithm function, log2.
+    external log2 [ F64 -- F64 ]
+
+    ||| Decimal logarithm function, log10.
+    external log10 [ F64 -- F64 ]
+
+    ||| Squaure root functon.
+    external sqrt [ F64 -- F64 ]
+
+    ||| Cube root function
+    external cbrt [ F64 -- F64 ]
+
+    ||| Absolute value function.
+    external abs [ F64 -- F64 ]
+
+    ||| Round down towards negative infinity.
+    external floor [ F64 -- F64 ]
+
+    ||| Round towards zero, i.e. truncate the fractional part.
+    external trunc [ F64 -- F64 ]
+
+    ||| Round to nearest integer. In case of a tie, round away from zero.
+    external round [ F64 -- F64 ]
+
+    ||| Round up towards positive infinity.
+    external ceil [ F64 -- F64 ]
+
+    ||| Inverse square root. Defined only for numbers &gt; 0.
+    def inverse-sqrt [ F64 -- F64 ] { sqrt invert }
+
+    ||| Sign function: return 1.0 if positive, 0.0 if zero, and -1.0 if negative.
+    def sign [ F64 -- F64 ] { dup 0.0 = else(1.0 swap copy-sign) }
+
+    ||| <b>x y copy-sign</b> givens a float with the magnitude of <b>x</b> and the sign of <b>y</b>.
+    external copy-sign -> copysign [ F64 F64 -- F64 ]
+
+    ||| Return fractional offset from nearest integer down. Equal to <b>dup floor -</b>.
+    def frac [ F64 -- F64 ] { dup floor - }
+
+    ||| Returns true if it's float is a NaN value.
+    # inline def is-nan? [ F64 -- Bool ] { prim-f64-isnan }
+
+    ||| Returns true if it's float is a positive or negative infinity.
+    # inline def is-inf? [ F64 -- Bool ] { prim-f64-isinf }
+
+    ||| Return bit representation of the F64 as an I64 value.
+    def i64-bits [ F64 -- I64 ] { 8u +Buffer.New 0u f64! 0u i64@ rdrop }
+
+    ||| Return bit representation of the F64 as an U64 value.
+    def u32-bits [ F64 -- U64 ] { 8u +Buffer.New 0u f64! 0u u64@ rdrop }
+
+    def repr;  [ +Str |- F64 -- ] { str ; }
+    def float; [ +Str |- F64 -- ] { str ; }
+}
+
+patch [ F64 F64 ] {
+    inline def +  [ F64 F64 -- F64  ] { prim-f64-add }
+    inline def -  [ F64 F64 -- F64  ] { prim-f64-sub }
+    inline def *  [ F64 F64 -- F64  ] { prim-f64-mul }
+    inline def /  [ F64 F64 -- F64  ] { prim-f64-div }
+    inline def =  [ F64 F64 -- Bool ] { prim-f64-eq  }
+    inline def <  [ F64 F64 -- Bool ] { prim-f64-lt  }
+    inline def <= [ F64 F64 -- Bool ] { prim-f64-le  }
+    inline def compare [ F64 F64 -- PartialComparison ] { partial-compare-via-eq-lt }
+
+    external atan2 -> atan2 [ F64 F64 -- F64 ]
+    external max -> fmax [ F64 F64 -- F64 ]
+    external min -> fmin [ F64 F64 -- F64 ]
+    external mod -> fmod [ F64 F64 -- F64 ]
+    external pow -> pow [ F64 F64 -- F64 ]
+}
+
+inline patch [ F64 F64 F64 ] {
+    ||| <b>a b x lerp</b>: Linear interpolation between <b>a</b> and <b>b</b>:
+    ||| - When <b>x</b> is 0, returns <b>a</b>.
+    ||| - When <b>x</b> is 1, returns <b>b</b>.
+    ||| - Values fall on a straight line, for all <b>x</b>.
+    def lerp [ F64 F64 F64 -- F64 ] { dip(over -) * + }
+}
+
+inline patch [ Int Int F64 ] { def lerp [ Int Int F64 -- F64 ] { dip:on2:f64 lerp } }
+inline patch [ I64 I64 F64 ] { def lerp [ I64 I64 F64 -- F64 ] { dip:on2:f64 lerp } }
+inline patch [ I32 I32 F64 ] { def lerp [ I32 I32 F64 -- F64 ] { dip:on2:f64 lerp } }
+inline patch [ I16 I16 F64 ] { def lerp [ I16 I16 F64 -- F64 ] { dip:on2:f64 lerp } }
+inline patch [ I8  I8  F64 ] { def lerp [ I8  I8  F64 -- F64 ] { dip:on2:f64 lerp } }
+inline patch [ Nat Nat F64 ] { def lerp [ Nat Nat F64 -- F64 ] { dip:on2:f64 lerp } }
+inline patch [ U64 U64 F64 ] { def lerp [ U64 U64 F64 -- F64 ] { dip:on2:f64 lerp } }
+inline patch [ U32 U32 F64 ] { def lerp [ U32 U32 F64 -- F64 ] { dip:on2:f64 lerp } }
+inline patch [ U16 U16 F64 ] { def lerp [ U16 U16 F64 -- F64 ] { dip:on2:f64 lerp } }
+inline patch [ U8  U8  F64 ] { def lerp [ U8  U8  F64 -- F64 ] { dip:on2:f64 lerp } }
+inline patch [ F32 F32 F64 ] { def lerp [ F32 F32 F64 -- F64 ] { dip:on2:f64 lerp } }
+
+inline patch [ Int Int ] {
+    def +       [ Int Int -- Int        ] { prim-int-add         }
+    def -       [ Int Int -- Int        ] { prim-int-sub         }
+    def *       [ Int Int -- Int        ] { prim-int-mul         }
+    def div     [ Int Int -- Int        ] { prim-int-divmod drop }
+    def mod     [ Int Int -- Int        ] { prim-int-divmod nip  }
+    def =       [ Int Int -- Bool       ] { prim-int-eq          }
+    def <       [ Int Int -- Bool       ] { prim-int-lt          }
+    def <=      [ Int Int -- Bool       ] { prim-int-le          }
+    def min     [ Int Int -- Int        ] { min-via-lt           }
+    def max     [ Int Int -- Int        ] { max-via-lt           }
+    def compare [ Int Int -- Comparison ] { compare-via-eq-lt    }
+}
+inline patch [ Int Nat ] {
+    def +       [ Int Nat -- Int        ] { int +                }
+    def -       [ Int Nat -- Int        ] { int -                }
+    def *       [ Int Nat -- Int        ] { int *                }
+    def div     [ Int Nat -- Int        ] { int div              }
+    def mod     [ Int Nat -- Nat        ] { int mod nat          }
+    def =       [ Int Nat -- Bool       ] { int =                }
+    def <       [ Int Nat -- Bool       ] { int <                }
+    def <=      [ Int Nat -- Bool       ] { int <=               }
+    def min     [ Int Nat -- Int        ] { int min              }
+    def max     [ Int Nat -- Nat        ] { int max nat          }
+    def compare [ Int Nat -- Comparison ] { int compare          }
+}
+inline patch [ Int I64 ] {
+    def +       [ Int I64 -- Int        ] { int +                }
+    def -       [ Int I64 -- Int        ] { int -                }
+    def *       [ Int I64 -- Int        ] { int *                }
+    def div     [ Int I64 -- Int        ] { int div              }
+    def mod     [ Int I64 -- I64        ] { int mod i64          }
+    def =       [ Int I64 -- Bool       ] { int =                }
+    def <       [ Int I64 -- Bool       ] { int <                }
+    def <=      [ Int I64 -- Bool       ] { int <=               }
+    def min     [ Int I64 -- Int        ] { int min              }
+    def max     [ Int I64 -- Int        ] { int max              }
+    def compare [ Int I64 -- Comparison ] { int compare          }
+}
+inline patch [ Int I32 ] {
+    def +       [ Int I32 -- Int        ] { int +                }
+    def -       [ Int I32 -- Int        ] { int -                }
+    def *       [ Int I32 -- Int        ] { int *                }
+    def div     [ Int I32 -- Int        ] { int div              }
+    def mod     [ Int I32 -- I32        ] { int mod i32          }
+    def =       [ Int I32 -- Bool       ] { int =                }
+    def <       [ Int I32 -- Bool       ] { int <                }
+    def <=      [ Int I32 -- Bool       ] { int <=               }
+    def min     [ Int I32 -- Int        ] { int min              }
+    def max     [ Int I32 -- Int        ] { int max              }
+    def compare [ Int I32 -- Comparison ] { int compare          }
+}
+inline patch [ Int I16 ] {
+    def +       [ Int I16 -- Int        ] { int +                }
+    def -       [ Int I16 -- Int        ] { int -                }
+    def *       [ Int I16 -- Int        ] { int *                }
+    def div     [ Int I16 -- Int        ] { int div              }
+    def mod     [ Int I16 -- I16        ] { int mod i16          }
+    def =       [ Int I16 -- Bool       ] { int =                }
+    def <       [ Int I16 -- Bool       ] { int <                }
+    def <=      [ Int I16 -- Bool       ] { int <=               }
+    def min     [ Int I16 -- Int        ] { int min              }
+    def max     [ Int I16 -- Int        ] { int max              }
+    def compare [ Int I16 -- Comparison ] { int compare          }
+}
+inline patch [ Int I8 ] {
+    def +       [ Int I8  -- Int        ] { int +                }
+    def -       [ Int I8  -- Int        ] { int -                }
+    def *       [ Int I8  -- Int        ] { int *                }
+    def div     [ Int I8  -- Int        ] { int div              }
+    def mod     [ Int I8  -- I8         ] { int mod i8           }
+    def =       [ Int I8  -- Bool       ] { int =                }
+    def <       [ Int I8  -- Bool       ] { int <                }
+    def <=      [ Int I8  -- Bool       ] { int <=               }
+    def min     [ Int I8  -- Int        ] { int min              }
+    def max     [ Int I8  -- Int        ] { int max              }
+    def compare [ Int I8  -- Comparison ] { int compare          }
+}
+inline patch [ Int U64 ] {
+    def +       [ Int U64 -- Int        ] { int +                }
+    def -       [ Int U64 -- Int        ] { int -                }
+    def *       [ Int U64 -- Int        ] { int *                }
+    def div     [ Int U64 -- Int        ] { int div              }
+    def mod     [ Int U64 -- U64        ] { int mod u64          }
+    def =       [ Int U64 -- Bool       ] { int =                }
+    def <       [ Int U64 -- Bool       ] { int <                }
+    def <=      [ Int U64 -- Bool       ] { int <=               }
+    def min     [ Int U64 -- Int        ] { int min              }
+    def max     [ Int U64 -- Nat        ] { int max nat          }
+    def compare [ Int U64 -- Comparison ] { int compare          }
+}
+inline patch [ Int U32 ] {
+    def +       [ Int U32 -- Int        ] { int +                }
+    def -       [ Int U32 -- Int        ] { int -                }
+    def *       [ Int U32 -- Int        ] { int *                }
+    def div     [ Int U32 -- Int        ] { int div              }
+    def mod     [ Int U32 -- U32        ] { int mod u32          }
+    def =       [ Int U32 -- Bool       ] { int =                }
+    def <       [ Int U32 -- Bool       ] { int <                }
+    def <=      [ Int U32 -- Bool       ] { int <=               }
+    def min     [ Int U32 -- Int        ] { int min              }
+    def max     [ Int U32 -- Nat        ] { int max nat          }
+    def compare [ Int U32 -- Comparison ] { int compare          }
+}
+inline patch [ Int U16 ] {
+    def +       [ Int U16 -- Int        ] { int +                }
+    def -       [ Int U16 -- Int        ] { int -                }
+    def *       [ Int U16 -- Int        ] { int *                }
+    def div     [ Int U16 -- Int        ] { int div              }
+    def mod     [ Int U16 -- U16        ] { int mod u16          }
+    def =       [ Int U16 -- Bool       ] { int =                }
+    def <       [ Int U16 -- Bool       ] { int <                }
+    def <=      [ Int U16 -- Bool       ] { int <=               }
+    def min     [ Int U16 -- Int        ] { int min              }
+    def max     [ Int U16 -- Nat        ] { int max nat          }
+    def compare [ Int U16 -- Comparison ] { int compare          }
+}
+inline patch [ Int U8 ] {
+    def +       [ Int U8  -- Int        ] { int +                }
+    def -       [ Int U8  -- Int        ] { int -                }
+    def *       [ Int U8  -- Int        ] { int *                }
+    def div     [ Int U8  -- Int        ] { int div              }
+    def mod     [ Int U8  -- U8         ] { int mod u8           }
+    def =       [ Int U8  -- Bool       ] { int =                }
+    def <       [ Int U8  -- Bool       ] { int <                }
+    def <=      [ Int U8  -- Bool       ] { int <=               }
+    def min     [ Int U8  -- Int        ] { int min              }
+    def max     [ Int U8  -- Nat        ] { int max nat          }
+    def compare [ Int U8  -- Comparison ] { int compare          }
+}
+inline patch [ Int F32 ] {
+    def +       [ Int F32 -- F32               ] { dip:f32 +       }
+    def -       [ Int F32 -- F32               ] { dip:f32 -       }
+    def *       [ Int F32 -- F32               ] { dip:f32 *       }
+    def /       [ Int F32 -- F32               ] { dip:f32 /       }
+    def =       [ Int F32 -- Bool              ] { dip:f32 =       }
+    def <       [ Int F32 -- Bool              ] { dip:f32 <       }
+    def <=      [ Int F32 -- Bool              ] { dip:f32 <=      }
+    def min     [ Int F32 -- F32               ] { dip:f32 min     }
+    def max     [ Int F32 -- F32               ] { dip:f32 max     }
+    def compare [ Int F32 -- PartialComparison ] { dip:f32 compare }
+}
+inline patch [ Int F64 ] {
+    def +       [ Int F64 -- F64               ] { dip:f64 +       }
+    def -       [ Int F64 -- F64               ] { dip:f64 -       }
+    def *       [ Int F64 -- F64               ] { dip:f64 *       }
+    def /       [ Int F64 -- F64               ] { dip:f64 /       }
+    def =       [ Int F64 -- Bool              ] { dip:f64 =       }
+    def <       [ Int F64 -- Bool              ] { dip:f64 <       }
+    def <=      [ Int F64 -- Bool              ] { dip:f64 <=      }
+    def min     [ Int F64 -- F64               ] { dip:f64 min     }
+    def max     [ Int F64 -- F64               ] { dip:f64 max     }
+    def compare [ Int F64 -- PartialComparison ] { dip:f64 compare }
+}
+
+inline patch [ Nat Nat ] {
+    def +       [ Nat Nat -- Nat        ] { on2:int + nat        }
+    def -       [ Nat Nat -- Int        ] { on2:int -            }
+    def *       [ Nat Nat -- Nat        ] { on2:int * nat        }
+    def div     [ Nat Nat -- Nat        ] { on2:int div nat      }
+    def mod     [ Nat Nat -- Nat        ] { on2:int mod nat      }
+    def =       [ Nat Nat -- Bool       ] { on2:int =            }
+    def <       [ Nat Nat -- Bool       ] { on2:int <            }
+    def <=      [ Nat Nat -- Bool       ] { on2:int <=           }
+    def min     [ Nat Nat -- Nat        ] { min-via-lt           }
+    def max     [ Nat Nat -- Nat        ] { max-via-lt           }
+    def compare [ Nat Nat -- Comparison ] { compare-via-eq-lt    }
+}
+inline patch [ Nat Int ] {
+    def +       [ Nat Int -- Int        ] { dip:int +        }
+    def -       [ Nat Int -- Int        ] { dip:int -        }
+    def *       [ Nat Int -- Int        ] { dip:int *        }
+    def div     [ Nat Int -- Int        ] { dip:int div      }
+    def mod     [ Nat Int -- Int        ] { dip:int mod      }
+    def =       [ Nat Int -- Bool       ] { dip:int =        }
+    def <       [ Nat Int -- Bool       ] { dip:int <        }
+    def <=      [ Nat Int -- Bool       ] { dip:int <=       }
+    def min     [ Nat Int -- Int        ] { dip:int min      }
+    def max     [ Nat Int -- Nat        ] { dip:int max nat  }
+    def compare [ Nat Int -- Comparison ] { dip:int compare  }
+}
+inline patch [ Nat I64 ] {
+    def +       [ Nat I64 -- Int        ] { int +       }
+    def -       [ Nat I64 -- Int        ] { int -       }
+    def *       [ Nat I64 -- Int        ] { int *       }
+    def div     [ Nat I64 -- Int        ] { int div     }
+    def mod     [ Nat I64 -- I64        ] { int mod i64 }
+    def =       [ Nat I64 -- Bool       ] { int =       }
+    def <       [ Nat I64 -- Bool       ] { int <       }
+    def <=      [ Nat I64 -- Bool       ] { int <=      }
+    def min     [ Nat I64 -- I64        ] { int min i64 }
+    def max     [ Nat I64 -- Nat        ] { int max nat }
+    def compare [ Nat I64 -- Comparison ] { int compare }
+}
+inline patch [ Nat I32 ] {
+    def +       [ Nat I32 -- Int        ] { int +       }
+    def -       [ Nat I32 -- Int        ] { int -       }
+    def *       [ Nat I32 -- Int        ] { int *       }
+    def div     [ Nat I32 -- Int        ] { int div     }
+    def mod     [ Nat I32 -- I32        ] { int mod i32 }
+    def =       [ Nat I32 -- Bool       ] { int =       }
+    def <       [ Nat I32 -- Bool       ] { int <       }
+    def <=      [ Nat I32 -- Bool       ] { int <=      }
+    def min     [ Nat I32 -- I32        ] { int min i32 }
+    def max     [ Nat I32 -- Nat        ] { int max nat }
+    def compare [ Nat I32 -- Comparison ] { int compare }
+}
+inline patch [ Nat I16 ] {
+    def +       [ Nat I16 -- Int        ] { int +       }
+    def -       [ Nat I16 -- Int        ] { int -       }
+    def *       [ Nat I16 -- Int        ] { int *       }
+    def div     [ Nat I16 -- Int        ] { int div     }
+    def mod     [ Nat I16 -- I16        ] { int mod i16 }
+    def =       [ Nat I16 -- Bool       ] { int =       }
+    def <       [ Nat I16 -- Bool       ] { int <       }
+    def <=      [ Nat I16 -- Bool       ] { int <=      }
+    def min     [ Nat I16 -- I16        ] { int min i16 }
+    def max     [ Nat I16 -- Nat        ] { int max nat }
+    def compare [ Nat I16 -- Comparison ] { int compare }
+}
+inline patch [ Nat I8 ] {
+    def +       [ Nat I8 -- Int        ] { int +       }
+    def -       [ Nat I8 -- Int        ] { int -       }
+    def *       [ Nat I8 -- Int        ] { int *       }
+    def div     [ Nat I8 -- Int        ] { int div     }
+    def mod     [ Nat I8 -- I8         ] { int mod i8  }
+    def =       [ Nat I8 -- Bool       ] { int =       }
+    def <       [ Nat I8 -- Bool       ] { int <       }
+    def <=      [ Nat I8 -- Bool       ] { int <=      }
+    def min     [ Nat I8 -- I8         ] { int min i8  }
+    def max     [ Nat I8 -- Nat        ] { int max nat }
+    def compare [ Nat I8 -- Comparison ] { int compare }
+}
+inline patch [ Nat U64 ] {
+    def +       [ Nat U64 -- Nat        ] { nat +       }
+    def -       [ Nat U64 -- Int        ] { nat -       }
+    def *       [ Nat U64 -- Nat        ] { nat *       }
+    def div     [ Nat U64 -- Nat        ] { nat div     }
+    def mod     [ Nat U64 -- U64        ] { nat mod u64 }
+    def =       [ Nat U64 -- Bool       ] { nat =       }
+    def <       [ Nat U64 -- Bool       ] { nat <       }
+    def <=      [ Nat U64 -- Bool       ] { nat <=      }
+    def min     [ Nat U64 -- U64        ] { nat min u64 }
+    def max     [ Nat U64 -- Nat        ] { nat max     }
+    def compare [ Nat U64 -- Comparison ] { nat compare }
+}
+inline patch [ Nat U32 ] {
+    def +       [ Nat U32 -- Nat        ] { nat +       }
+    def -       [ Nat U32 -- Int        ] { nat -       }
+    def *       [ Nat U32 -- Nat        ] { nat *       }
+    def div     [ Nat U32 -- Nat        ] { nat div     }
+    def mod     [ Nat U32 -- U32        ] { nat mod u32 }
+    def =       [ Nat U32 -- Bool       ] { nat =       }
+    def <       [ Nat U32 -- Bool       ] { nat <       }
+    def <=      [ Nat U32 -- Bool       ] { nat <=      }
+    def min     [ Nat U32 -- U32        ] { nat min u32 }
+    def max     [ Nat U32 -- Nat        ] { nat max     }
+    def compare [ Nat U32 -- Comparison ] { nat compare }
+}
+inline patch [ Nat U16 ] {
+    def +       [ Nat U16 -- Nat        ] { nat +       }
+    def -       [ Nat U16 -- Int        ] { nat -       }
+    def *       [ Nat U16 -- Nat        ] { nat *       }
+    def div     [ Nat U16 -- Nat        ] { nat div     }
+    def mod     [ Nat U16 -- U16        ] { nat mod u16 }
+    def =       [ Nat U16 -- Bool       ] { nat =       }
+    def <       [ Nat U16 -- Bool       ] { nat <       }
+    def <=      [ Nat U16 -- Bool       ] { nat <=      }
+    def min     [ Nat U16 -- U16        ] { nat min u16 }
+    def max     [ Nat U16 -- Nat        ] { nat max     }
+    def compare [ Nat U16 -- Comparison ] { nat compare }
+}
+inline patch [ Nat U8 ] {
+    def +       [ Nat U8 -- Nat        ] { nat +       }
+    def -       [ Nat U8 -- Int        ] { nat -       }
+    def *       [ Nat U8 -- Nat        ] { nat *       }
+    def div     [ Nat U8 -- Nat        ] { nat div     }
+    def mod     [ Nat U8 -- U8         ] { nat mod u8  }
+    def =       [ Nat U8 -- Bool       ] { nat =       }
+    def <       [ Nat U8 -- Bool       ] { nat <       }
+    def <=      [ Nat U8 -- Bool       ] { nat <=      }
+    def min     [ Nat U8 -- U8         ] { nat min u8  }
+    def max     [ Nat U8 -- Nat        ] { nat max     }
+    def compare [ Nat U8 -- Comparison ] { nat compare }
+}
+
+inline patch [ I64 Int ] {
+    def +       [ I64 Int -- Int        ] { dip:int +        }
+    def -       [ I64 Int -- Int        ] { dip:int -        }
+    def *       [ I64 Int -- Int        ] { dip:int *        }
+    def div     [ I64 Int -- Int        ] { dip:int div      }
+    def mod     [ I64 Int -- Int        ] { dip:int mod      }
+    def =       [ I64 Int -- Bool       ] { dip:int =        }
+    def <       [ I64 Int -- Bool       ] { dip:int <        }
+    def <=      [ I64 Int -- Bool       ] { dip:int <=       }
+    def min     [ I64 Int -- Int        ] { dip:int min      }
+    def max     [ I64 Int -- Int        ] { dip:int max      }
+    def compare [ I64 Int -- Comparison ] { dip:int compare  }
+}
+inline patch [ I32 Int ] {
+    def +       [ I32 Int -- Int        ] { dip:int +        }
+    def -       [ I32 Int -- Int        ] { dip:int -        }
+    def *       [ I32 Int -- Int        ] { dip:int *        }
+    def div     [ I32 Int -- Int        ] { dip:int div      }
+    def mod     [ I32 Int -- Int        ] { dip:int mod      }
+    def =       [ I32 Int -- Bool       ] { dip:int =        }
+    def <       [ I32 Int -- Bool       ] { dip:int <        }
+    def <=      [ I32 Int -- Bool       ] { dip:int <=       }
+    def min     [ I32 Int -- Int        ] { dip:int min      }
+    def max     [ I32 Int -- Int        ] { dip:int max      }
+    def compare [ I32 Int -- Comparison ] { dip:int compare  }
+}
+inline patch [ I16 Int ] {
+    def +       [ I32 Int -- Int        ] { dip:int +        }
+    def -       [ I32 Int -- Int        ] { dip:int -        }
+    def *       [ I32 Int -- Int        ] { dip:int *        }
+    def div     [ I32 Int -- Int        ] { dip:int div      }
+    def mod     [ I32 Int -- Int        ] { dip:int mod      }
+    def =       [ I32 Int -- Bool       ] { dip:int =        }
+    def <       [ I32 Int -- Bool       ] { dip:int <        }
+    def <=      [ I32 Int -- Bool       ] { dip:int <=       }
+    def min     [ I32 Int -- Int        ] { dip:int min      }
+    def max     [ I32 Int -- Int        ] { dip:int max      }
+    def compare [ I32 Int -- Comparison ] { dip:int compare  }
+}
+inline patch [ I8 Int ] {
+    def +       [ I32 Int -- Int        ] { dip:int +        }
+    def -       [ I32 Int -- Int        ] { dip:int -        }
+    def *       [ I32 Int -- Int        ] { dip:int *        }
+    def div     [ I32 Int -- Int        ] { dip:int div      }
+    def mod     [ I32 Int -- Int        ] { dip:int mod      }
+    def =       [ I32 Int -- Bool       ] { dip:int =        }
+    def <       [ I32 Int -- Bool       ] { dip:int <        }
+    def <=      [ I32 Int -- Bool       ] { dip:int <=       }
+    def min     [ I32 Int -- Int        ] { dip:int min      }
+    def max     [ I32 Int -- Int        ] { dip:int max      }
+    def compare [ I32 Int -- Comparison ] { dip:int compare  }
+}
+
+inline patch [ U64 Int ] {
+    def +       [ U64 Int -- Int        ] { dip:int +        }
+    def -       [ U64 Int -- Int        ] { dip:int -        }
+    def *       [ U64 Int -- Int        ] { dip:int *        }
+    def div     [ U64 Int -- Int        ] { dip:int div      }
+    def mod     [ U64 Int -- Int        ] { dip:int mod      }
+    def =       [ U64 Int -- Bool       ] { dip:int =        }
+    def <       [ U64 Int -- Bool       ] { dip:int <        }
+    def <=      [ U64 Int -- Bool       ] { dip:int <=       }
+    def min     [ U64 Int -- Int        ] { dip:int min      }
+    def max     [ U64 Int -- Nat        ] { dip:int max nat  }
+    def compare [ U64 Int -- Comparison ] { dip:int compare  }
+}
+inline patch [ U32 Int ] {
+    def +       [ U32 Int -- Int        ] { dip:int +        }
+    def -       [ U32 Int -- Int        ] { dip:int -        }
+    def *       [ U32 Int -- Int        ] { dip:int *        }
+    def div     [ U32 Int -- Int        ] { dip:int div      }
+    def mod     [ U32 Int -- Int        ] { dip:int mod      }
+    def =       [ U32 Int -- Bool       ] { dip:int =        }
+    def <       [ U32 Int -- Bool       ] { dip:int <        }
+    def <=      [ U32 Int -- Bool       ] { dip:int <=       }
+    def min     [ U32 Int -- Int        ] { dip:int min      }
+    def max     [ U32 Int -- Nat        ] { dip:int max nat  }
+    def compare [ U32 Int -- Comparison ] { dip:int compare  }
+}
+inline patch [ U16 Int ] {
+    def +       [ U16 Int -- Int        ] { dip:int +        }
+    def -       [ U16 Int -- Int        ] { dip:int -        }
+    def *       [ U16 Int -- Int        ] { dip:int *        }
+    def div     [ U16 Int -- Int        ] { dip:int div      }
+    def mod     [ U16 Int -- Int        ] { dip:int mod      }
+    def =       [ U16 Int -- Bool       ] { dip:int =        }
+    def <       [ U16 Int -- Bool       ] { dip:int <        }
+    def <=      [ U16 Int -- Bool       ] { dip:int <=       }
+    def min     [ U16 Int -- Int        ] { dip:int min      }
+    def max     [ U16 Int -- Nat        ] { dip:int max nat  }
+    def compare [ U16 Int -- Comparison ] { dip:int compare  }
+}
+inline patch [ U8 Int ] {
+    def +       [ U8 Int -- Int        ] { dip:int +        }
+    def -       [ U8 Int -- Int        ] { dip:int -        }
+    def *       [ U8 Int -- Int        ] { dip:int *        }
+    def div     [ U8 Int -- Int        ] { dip:int div      }
+    def mod     [ U8 Int -- Int        ] { dip:int mod      }
+    def =       [ U8 Int -- Bool       ] { dip:int =        }
+    def <       [ U8 Int -- Bool       ] { dip:int <        }
+    def <=      [ U8 Int -- Bool       ] { dip:int <=       }
+    def min     [ U8 Int -- Int        ] { dip:int min      }
+    def max     [ U8 Int -- Nat        ] { dip:int max nat  }
+    def compare [ U8 Int -- Comparison ] { dip:int compare  }
+}
+
+
+inline patch [ I64 Nat ] {
+    def +       [ I64 Nat -- Int        ] { dip:int +        }
+    def -       [ I64 Nat -- Int        ] { dip:int -        }
+    def *       [ I64 Nat -- Int        ] { dip:int *        }
+    def div     [ I64 Nat -- Int        ] { dip:int div      }
+    def mod     [ I64 Nat -- Nat        ] { dip:int mod      }
+    def =       [ I64 Nat -- Bool       ] { dip:int =        }
+    def <       [ I64 Nat -- Bool       ] { dip:int <        }
+    def <=      [ I64 Nat -- Bool       ] { dip:int <=       }
+    def min     [ I64 Nat -- Int        ] { dip:int min      }
+    def max     [ I64 Nat -- Nat        ] { dip:int max      }
+    def compare [ I64 Nat -- Comparison ] { dip:int compare  }
+}
+inline patch [ I32 Nat ] {
+    def +       [ I32 Nat -- Int        ] { dip:int +        }
+    def -       [ I32 Nat -- Int        ] { dip:int -        }
+    def *       [ I32 Nat -- Int        ] { dip:int *        }
+    def div     [ I32 Nat -- Int        ] { dip:int div      }
+    def mod     [ I32 Nat -- Nat        ] { dip:int mod      }
+    def =       [ I32 Nat -- Bool       ] { dip:int =        }
+    def <       [ I32 Nat -- Bool       ] { dip:int <        }
+    def <=      [ I32 Nat -- Bool       ] { dip:int <=       }
+    def min     [ I32 Nat -- Int        ] { dip:int min      }
+    def max     [ I32 Nat -- Nat        ] { dip:int max      }
+    def compare [ I32 Nat -- Comparison ] { dip:int compare  }
+}
+inline patch [ I16 Nat ] {
+    def +       [ I16 Nat -- Int        ] { dip:int +        }
+    def -       [ I16 Nat -- Int        ] { dip:int -        }
+    def *       [ I16 Nat -- Int        ] { dip:int *        }
+    def div     [ I16 Nat -- Int        ] { dip:int div      }
+    def mod     [ I16 Nat -- Nat        ] { dip:int mod      }
+    def =       [ I16 Nat -- Bool       ] { dip:int =        }
+    def <       [ I16 Nat -- Bool       ] { dip:int <        }
+    def <=      [ I16 Nat -- Bool       ] { dip:int <=       }
+    def min     [ I16 Nat -- Int        ] { dip:int min      }
+    def max     [ I16 Nat -- Nat        ] { dip:int max      }
+    def compare [ I16 Nat -- Comparison ] { dip:int compare  }
+}
+inline patch [ I8 Nat ] {
+    def +       [ I8 Nat -- Int        ] { dip:int +        }
+    def -       [ I8 Nat -- Int        ] { dip:int -        }
+    def *       [ I8 Nat -- Int        ] { dip:int *        }
+    def div     [ I8 Nat -- Int        ] { dip:int div      }
+    def mod     [ I8 Nat -- Nat        ] { dip:int mod      }
+    def =       [ I8 Nat -- Bool       ] { dip:int =        }
+    def <       [ I8 Nat -- Bool       ] { dip:int <        }
+    def <=      [ I8 Nat -- Bool       ] { dip:int <=       }
+    def min     [ I8 Nat -- Int        ] { dip:int min      }
+    def max     [ I8 Nat -- Nat        ] { dip:int max      }
+    def compare [ I8 Nat -- Comparison ] { dip:int compare  }
+}
+
+inline patch [ U64 Nat ] {
+    def +       [ U64 Nat -- Nat        ] { dip:nat +        }
+    def -       [ U64 Nat -- Int        ] { dip:nat -        }
+    def *       [ U64 Nat -- Nat        ] { dip:nat *        }
+    def div     [ U64 Nat -- U64        ] { dip:nat div u64  }
+    def mod     [ U64 Nat -- U64        ] { dip:nat mod u64  }
+    def =       [ U64 Nat -- Bool       ] { dip:nat =        }
+    def <       [ U64 Nat -- Bool       ] { dip:nat <        }
+    def <=      [ U64 Nat -- Bool       ] { dip:nat <=       }
+    def min     [ U64 Nat -- U64        ] { dip:nat min u64  }
+    def max     [ U64 Nat -- Nat        ] { dip:nat max      }
+    def compare [ U64 Nat -- Comparison ] { dip:nat compare  }
+}
+inline patch [ U32 Nat ] {
+    def +       [ U32 Nat -- Nat        ] { dip:nat +        }
+    def -       [ U32 Nat -- Int        ] { dip:nat -        }
+    def *       [ U32 Nat -- Nat        ] { dip:nat *        }
+    def div     [ U32 Nat -- U32        ] { dip:nat div u32  }
+    def mod     [ U32 Nat -- U32        ] { dip:nat mod u32  }
+    def =       [ U32 Nat -- Bool       ] { dip:nat =        }
+    def <       [ U32 Nat -- Bool       ] { dip:nat <        }
+    def <=      [ U32 Nat -- Bool       ] { dip:nat <=       }
+    def min     [ U32 Nat -- U32        ] { dip:nat min u32  }
+    def max     [ U32 Nat -- Nat        ] { dip:nat max      }
+    def compare [ U32 Nat -- Comparison ] { dip:nat compare  }
+}
+inline patch [ U16 Nat ] {
+    def +       [ U16 Nat -- Nat        ] { dip:nat +        }
+    def -       [ U16 Nat -- Int        ] { dip:nat -        }
+    def *       [ U16 Nat -- Nat        ] { dip:nat *        }
+    def div     [ U16 Nat -- U16        ] { dip:nat div u16  }
+    def mod     [ U16 Nat -- U16        ] { dip:nat mod u16  }
+    def =       [ U16 Nat -- Bool       ] { dip:nat =        }
+    def <       [ U16 Nat -- Bool       ] { dip:nat <        }
+    def <=      [ U16 Nat -- Bool       ] { dip:nat <=       }
+    def min     [ U16 Nat -- U16        ] { dip:nat min u16  }
+    def max     [ U16 Nat -- Nat        ] { dip:nat max      }
+    def compare [ U16 Nat -- Comparison ] { dip:nat compare  }
+}
+inline patch [ U8 Nat ] {
+    def +       [ U8 Nat -- Nat        ] { dip:nat +        }
+    def -       [ U8 Nat -- Int        ] { dip:nat -        }
+    def *       [ U8 Nat -- Nat        ] { dip:nat *        }
+    def div     [ U8 Nat -- U8         ] { dip:nat div u8   }
+    def mod     [ U8 Nat -- U8         ] { dip:nat mod u8   }
+    def =       [ U8 Nat -- Bool       ] { dip:nat =        }
+    def <       [ U8 Nat -- Bool       ] { dip:nat <        }
+    def <=      [ U8 Nat -- Bool       ] { dip:nat <=       }
+    def min     [ U8 Nat -- U8         ] { dip:nat min u8   }
+    def max     [ U8 Nat -- Nat        ] { dip:nat max      }
+    def compare [ U8 Nat -- Comparison ] { dip:nat compare  }
+}
+
+inline patch [ I64 I64 ] {
+    def +       [ I64 I64 -- Int        ] { on2:int +         }
+    def -       [ I64 I64 -- Int        ] { on2:int -         }
+    def *       [ I64 I64 -- Int        ] { on2:int *         }
+    def div     [ I64 I64 -- Int        ] { on2:int div       }
+    def mod     [ I64 I64 -- I64        ] { on2:int mod i64   }
+    def =       [ I64 I64 -- Bool       ] { prim-i64-eq       }
+    def <       [ I64 I64 -- Bool       ] { prim-i64-lt       }
+    def <=      [ I64 I64 -- Bool       ] { prim-i64-le       }
+    def min     [ I64 I64 -- I64        ] { min-via-lt        }
+    def max     [ I64 I64 -- I64        ] { max-via-lt        }
+    def compare [ I64 I64 -- Comparison ] { compare-via-eq-lt }
+}
+
+inline patch [ I32 I32 ] {
+    def +       [ I32 I32 -- Int        ] { on2:i64 +       }
+    def -       [ I32 I32 -- Int        ] { on2:i64 -       }
+    def *       [ I32 I32 -- Int        ] { on2:i64 *       }
+    def div     [ I32 I32 -- Int        ] { on2:i64 div     }
+    def mod     [ I32 I32 -- I16        ] { on2:i64 mod i16 }
+    def =       [ I32 I32 -- Bool       ] { on2:i64 =       }
+    def <       [ I32 I32 -- Bool       ] { on2:i64 <       }
+    def <=      [ I32 I32 -- Bool       ] { on2:i64 <=      }
+    def min     [ I32 I32 -- I16        ] { on2:i64 min i16 }
+    def max     [ I32 I32 -- I16        ] { on2:i64 max i16 }
+    def compare [ I32 I32 -- Comparison ] { on2:i64 compare }
+}
+
+inline patch [ I16 I16 ] {
+    def +       [ I16 I16 -- Int        ] { on2:i64 +       }
+    def -       [ I16 I16 -- Int        ] { on2:i64 -       }
+    def *       [ I16 I16 -- Int        ] { on2:i64 *       }
+    def div     [ I16 I16 -- Int        ] { on2:i64 div     }
+    def mod     [ I16 I16 -- I16        ] { on2:i64 mod i16 }
+    def =       [ I16 I16 -- Bool       ] { on2:i64 =       }
+    def <       [ I16 I16 -- Bool       ] { on2:i64 <       }
+    def <=      [ I16 I16 -- Bool       ] { on2:i64 <=      }
+    def min     [ I16 I16 -- I16        ] { on2:i64 min i16 }
+    def max     [ I16 I16 -- I16        ] { on2:i64 max i16 }
+    def compare [ I16 I16 -- Comparison ] { on2:i64 compare }
+}
+
+inline patch [ I8 I8 ] {
+    def +       [ I8 I8 -- Int        ] { on2:i64 +       }
+    def -       [ I8 I8 -- Int        ] { on2:i64 -       }
+    def *       [ I8 I8 -- Int        ] { on2:i64 *       }
+    def div     [ I8 I8 -- Int        ] { on2:i64 div     }
+    def mod     [ I8 I8 -- I8         ] { on2:i64 mod i8  }
+    def =       [ I8 I8 -- Bool       ] { on2:i64 =       }
+    def <       [ I8 I8 -- Bool       ] { on2:i64 <       }
+    def <=      [ I8 I8 -- Bool       ] { on2:i64 <=      }
+    def min     [ I8 I8 -- I8         ] { on2:i64 min i8  }
+    def max     [ I8 I8 -- I8         ] { on2:i64 max i8  }
+    def compare [ I8 I8 -- Comparison ] { on2:i64 compare }
+}
+
+inline patch [ U64 U64 ] {
+    def +       [ U64 U64 -- Nat        ] { on2:nat +         }
+    def -       [ U64 U64 -- Int        ] { on2:nat -         }
+    def *       [ U64 U64 -- Nat        ] { on2:nat *         }
+    def div     [ U64 U64 -- U64        ] { on2:nat div u64   }
+    def mod     [ U64 U64 -- U64        ] { on2:nat mod u64   }
+    def =       [ U64 U64 -- Bool       ] { prim-u64-eq       }
+    def <       [ U64 U64 -- Bool       ] { prim-u64-lt       }
+    def <=      [ U64 U64 -- Bool       ] { prim-u64-le       }
+    def min     [ U64 U64 -- U64        ] { min-via-lt        }
+    def max     [ U64 U64 -- U64        ] { max-via-lt        }
+    def compare [ U64 U64 -- Comparison ] { compare-via-eq-lt }
+}
+
+inline patch [ U32 U32 ] {
+    def +       [ U32 U32 -- Nat        ] { on2:u64 +         }
+    def -       [ U32 U32 -- Int        ] { on2:u64 -         }
+    def *       [ U32 U32 -- Nat        ] { on2:u64 *         }
+    def div     [ U32 U32 -- U32        ] { on2:u64 div u32   }
+    def mod     [ U32 U32 -- U32        ] { on2:u64 mod u32   }
+    def =       [ U32 U32 -- Bool       ] { on2:u64 =         }
+    def <       [ U32 U32 -- Bool       ] { on2:u64 <         }
+    def <=      [ U32 U32 -- Bool       ] { on2:u64 <=        }
+    def min     [ U32 U32 -- U32        ] { min-via-lt        }
+    def max     [ U32 U32 -- U32        ] { max-via-lt        }
+    def compare [ U32 U32 -- Comparison ] { compare-via-eq-lt }
+}
+
+inline patch [ U16 U16 ] {
+    def +       [ U16 U16 -- Nat        ] { on2:u64 +         }
+    def -       [ U16 U16 -- Int        ] { on2:u64 -         }
+    def *       [ U16 U16 -- Nat        ] { on2:u64 *         }
+    def div     [ U16 U16 -- U16        ] { on2:u64 div u16   }
+    def mod     [ U16 U16 -- U16        ] { on2:u64 mod u16   }
+    def =       [ U16 U16 -- Bool       ] { on2:u64 =         }
+    def <       [ U16 U16 -- Bool       ] { on2:u64 <         }
+    def <=      [ U16 U16 -- Bool       ] { on2:u64 <=        }
+    def min     [ U16 U16 -- U16        ] { min-via-lt        }
+    def max     [ U16 U16 -- U16        ] { max-via-lt        }
+    def compare [ U16 U16 -- Comparison ] { compare-via-eq-lt }
+}
+
+inline patch [ U8 U8 ] {
+    def +       [ U8 U8 -- Nat        ] { on2:u64 +         }
+    def -       [ U8 U8 -- Int        ] { on2:u64 -         }
+    def *       [ U8 U8 -- Nat        ] { on2:u64 *         }
+    def div     [ U8 U8 -- U8         ] { on2:u64 div u8    }
+    def mod     [ U8 U8 -- U8         ] { on2:u64 mod u8    }
+    def =       [ U8 U8 -- Bool       ] { on2:u64 =         }
+    def <       [ U8 U8 -- Bool       ] { on2:u64 <         }
+    def <=      [ U8 U8 -- Bool       ] { on2:u64 <=        }
+    def <>      [ U8 U8 -- Bool       ] { on2:u64 <>        }
+    def min     [ U8 U8 -- U8         ] { min-via-lt        }
+    def max     [ U8 U8 -- U8         ] { max-via-lt        }
+    def compare [ U8 U8 -- Comparison ] { compare-via-eq-lt }
+}
+
+inline patch [ F32 Int ] {
+    def +       [ F32 Int -- F32               ] { f32 +       }
+    def -       [ F32 Int -- F32               ] { f32 -       }
+    def *       [ F32 Int -- F32               ] { f32 *       }
+    def /       [ F32 Int -- F32               ] { f32 /       }
+    def mod     [ F32 Int -- F32               ] { f32 mod     }
+    def =       [ F32 Int -- Bool              ] { f32 =       }
+    def <       [ F32 Int -- Bool              ] { f32 <       }
+    def <=      [ F32 Int -- Bool              ] { f32 <=      }
+    def min     [ F32 Int -- F32               ] { f32 min     }
+    def max     [ F32 Int -- F32               ] { f32 max     }
+    def compare [ F32 Int -- PartialComparison ] { f32 compare }
+}
+
+inline patch [ F32 Nat ] {
+    def +       [ F32 Nat -- F32               ] { f32 +       }
+    def -       [ F32 Nat -- F32               ] { f32 -       }
+    def *       [ F32 Nat -- F32               ] { f32 *       }
+    def /       [ F32 Nat -- F32               ] { f32 /       }
+    def mod     [ F32 Nat -- F32               ] { f32 mod     }
+    def =       [ F32 Nat -- Bool              ] { f32 =       }
+    def <       [ F32 Nat -- Bool              ] { f32 <       }
+    def <=      [ F32 Nat -- Bool              ] { f32 <=      }
+    def min     [ F32 Nat -- F32               ] { f32 min     }
+    def max     [ F32 Nat -- F32               ] { f32 max     }
+    def compare [ F32 Nat -- PartialComparison ] { f32 compare }
+}
+
+inline patch [ F32 F64 ] {
+    def +       [ F32 F64 -- F64               ] { dip:f64 +       }
+    def -       [ F32 F64 -- F64               ] { dip:f64 -       }
+    def *       [ F32 F64 -- F64               ] { dip:f64 *       }
+    def /       [ F32 F64 -- F64               ] { dip:f64 /       }
+    def mod     [ F32 F64 -- F64               ] { dip:f64 mod     }
+    def =       [ F32 F64 -- Bool              ] { dip:f64 =       }
+    def <       [ F32 F64 -- Bool              ] { dip:f64 <       }
+    def <=      [ F32 F64 -- Bool              ] { dip:f64 <=      }
+    def min     [ F32 F64 -- F64               ] { dip:f64 min     }
+    def max     [ F32 F64 -- F64               ] { dip:f64 max     }
+    def compare [ F32 F64 -- PartialComparison ] { dip:f64 compare }
+}
+
+inline patch [ F64 F32 ] {
+    def +       [ F64 F32 -- F64               ] { f64 +       }
+    def -       [ F64 F32 -- F64               ] { f64 -       }
+    def *       [ F64 F32 -- F64               ] { f64 *       }
+    def /       [ F64 F32 -- F64               ] { f64 /       }
+    def mod     [ F64 F32 -- F64               ] { f64 mod     }
+    def =       [ F64 F32 -- Bool              ] { f64 =       }
+    def <       [ F64 F32 -- Bool              ] { f64 <       }
+    def <=      [ F64 F32 -- Bool              ] { f64 <=      }
+    def min     [ F64 F32 -- F64               ] { f64 min     }
+    def max     [ F64 F32 -- F64               ] { f64 max     }
+    def compare [ F64 F32 -- PartialComparison ] { f64 compare }
+}
+
+inline patch [ F64 Int ] {
+    def +       [ F64 Int -- F64               ] { f64 +       }
+    def -       [ F64 Int -- F64               ] { f64 -       }
+    def *       [ F64 Int -- F64               ] { f64 *       }
+    def /       [ F64 Int -- F64               ] { f64 /       }
+    def mod     [ F64 Int -- F64               ] { f64 mod     }
+    def =       [ F64 Int -- Bool              ] { f64 =       }
+    def <       [ F64 Int -- Bool              ] { f64 <       }
+    def <=      [ F64 Int -- Bool              ] { f64 <=      }
+    def min     [ F64 Int -- F64               ] { f64 min     }
+    def max     [ F64 Int -- F64               ] { f64 max     }
+    def compare [ F64 Int -- PartialComparison ] { f64 compare }
+}
+
+inline patch [ F64 Nat ] {
+    def +       [ F64 Nat -- F64               ] { f64 +       }
+    def -       [ F64 Nat -- F64               ] { f64 -       }
+    def *       [ F64 Nat -- F64               ] { f64 *       }
+    def /       [ F64 Nat -- F64               ] { f64 /       }
+    def mod     [ F64 Nat -- F64               ] { f64 mod     }
+    def =       [ F64 Nat -- Bool              ] { f64 =       }
+    def <       [ F64 Nat -- Bool              ] { f64 <       }
+    def <=      [ F64 Nat -- Bool              ] { f64 <=      }
+    def min     [ F64 Nat -- F64               ] { f64 min     }
+    def max     [ F64 Nat -- F64               ] { f64 max     }
+    def compare [ F64 Nat -- PartialComparison ] { f64 compare }
+}
+
+inline patch [ Int Int Int ] { def clamp [ Int Int Int -- Int ] { clamp-via-lt } }
+inline patch [ Nat Int Int ] { def clamp [ Nat Int Int -- Int ] { dip2:int clamp } }
+inline patch [ I64 Int Int ] { def clamp [ I64 Int Int -- Int ] { dip2:int clamp } }
+inline patch [ I32 Int Int ] { def clamp [ I32 Int Int -- Int ] { dip2:int clamp } }
+inline patch [ I16 Int Int ] { def clamp [ I16 Int Int -- Int ] { dip2:int clamp } }
+inline patch [ I8  Int Int ] { def clamp [ I8  Int Int -- Int ] { dip2:int clamp } }
+inline patch [ U64 Int Int ] { def clamp [ U64 Int Int -- Int ] { dip2:int clamp } }
+inline patch [ U32 Int Int ] { def clamp [ U32 Int Int -- Int ] { dip2:int clamp } }
+inline patch [ U16 Int Int ] { def clamp [ U16 Int Int -- Int ] { dip2:int clamp } }
+inline patch [ U8  Int Int ] { def clamp [ U8  Int Int -- Int ] { dip2:int clamp } }
+inline patch [ F32 Int Int ] { def clamp [ F32 Int Int -- F32 ] { on2:f32 clamp } }
+inline patch [ F64 Int Int ] { def clamp [ F64 Int Int -- F64 ] { on2:f64 clamp } }
+
+inline patch [ Nat Nat Nat ] { def clamp [ Nat Nat Nat -- Nat ] { clamp-via-lt } }
+inline patch [ Int Nat Nat ] { def clamp [ Int Nat Nat -- Nat ] { dip2:nat clamp } }
+inline patch [ I64 Nat Nat ] { def clamp [ I64 Nat Nat -- Nat ] { dip2:int clamp } }
+inline patch [ I32 Nat Nat ] { def clamp [ I32 Nat Nat -- Nat ] { dip2:int clamp } }
+inline patch [ I16 Nat Nat ] { def clamp [ I16 Nat Nat -- Nat ] { dip2:int clamp } }
+inline patch [ I8  Nat Nat ] { def clamp [ I8  Nat Nat -- Nat ] { dip2:int clamp } }
+inline patch [ U64 Nat Nat ] { def clamp [ U64 Nat Nat -- Nat ] { dip2:nat clamp } }
+inline patch [ U32 Nat Nat ] { def clamp [ U32 Nat Nat -- Nat ] { dip2:nat clamp } }
+inline patch [ U16 Nat Nat ] { def clamp [ U16 Nat Nat -- Nat ] { dip2:nat clamp } }
+inline patch [ U8  Nat Nat ] { def clamp [ U8  Nat Nat -- Nat ] { dip2:nat clamp } }
+inline patch [ F32 Nat Nat ] { def clamp [ F32 Nat Nat -- F32 ] { on2:f32 clamp } }
+inline patch [ F64 Nat Nat ] { def clamp [ F64 Nat Nat -- F64 ] { on2:f64 clamp } }
+
+inline patch [ Int I64 I64 ] { def clamp [ Int I64 I64 -- I64 ] { on2:int clamp i64-unsafe } }
+inline patch [ Nat I64 I64 ] { def clamp [ Nat I64 I64 -- I64 ] { dip2:int clamp } }
+inline patch [ I64 I64 I64 ] { def clamp [ I64 I64 I64 -- I64 ] { dip2:int clamp } }
+inline patch [ I32 I64 I64 ] { def clamp [ I32 I64 I64 -- I64 ] { dip2:int clamp } }
+inline patch [ I16 I64 I64 ] { def clamp [ I16 I64 I64 -- I64 ] { dip2:int clamp } }
+inline patch [ I8  I64 I64 ] { def clamp [ I8  I64 I64 -- I64 ] { dip2:int clamp } }
+inline patch [ U64 I64 I64 ] { def clamp [ U64 I64 I64 -- I64 ] { dip2:int clamp } }
+inline patch [ U32 I64 I64 ] { def clamp [ U32 I64 I64 -- I64 ] { dip2:int clamp } }
+inline patch [ U16 I64 I64 ] { def clamp [ U16 I64 I64 -- I64 ] { dip2:int clamp } }
+inline patch [ U8  I64 I64 ] { def clamp [ U8  I64 I64 -- I64 ] { dip2:int clamp } }
+inline patch [ F32 I64 I64 ] { def clamp [ F32 I64 I64 -- F32 ] { on2:f32 clamp } }
+inline patch [ F64 I64 I64 ] { def clamp [ F64 I64 I64 -- F64 ] { on2:f64 clamp } }
+
+inline patch [ Int I32 I32 ] { def clamp [ Int I32 I32 -- I32 ] { on2:int clamp i32-unsafe } }
+inline patch [ Nat I32 I32 ] { def clamp [ Nat I32 I32 -- I32 ] { dip2:int clamp } }
+inline patch [ I64 I32 I32 ] { def clamp [ I64 I32 I32 -- I32 ] { dip2:int clamp } }
+inline patch [ I32 I32 I32 ] { def clamp [ I32 I32 I32 -- I32 ] { dip2:int clamp } }
+inline patch [ I16 I32 I32 ] { def clamp [ I16 I32 I32 -- I32 ] { dip2:int clamp } }
+inline patch [ I8  I32 I32 ] { def clamp [ I8  I32 I32 -- I32 ] { dip2:int clamp } }
+inline patch [ U64 I32 I32 ] { def clamp [ U64 I32 I32 -- I32 ] { dip2:int clamp } }
+inline patch [ U32 I32 I32 ] { def clamp [ U32 I32 I32 -- I32 ] { dip2:int clamp } }
+inline patch [ U16 I32 I32 ] { def clamp [ U16 I32 I32 -- I32 ] { dip2:int clamp } }
+inline patch [ U8  I32 I32 ] { def clamp [ U8  I32 I32 -- I32 ] { dip2:int clamp } }
+inline patch [ F32 I32 I32 ] { def clamp [ F32 I32 I32 -- F32 ] { on2:f32 clamp } }
+inline patch [ F64 I32 I32 ] { def clamp [ F64 I32 I32 -- F64 ] { on2:f64 clamp } }
+
+inline patch [ Int I16 I16 ] { def clamp [ Int I16 I16 -- I16 ] { on2:int clamp i16-unsafe } }
+inline patch [ Nat I16 I16 ] { def clamp [ Nat I16 I16 -- I16 ] { dip2:int clamp } }
+inline patch [ I64 I16 I16 ] { def clamp [ I64 I16 I16 -- I16 ] { dip2:int clamp } }
+inline patch [ I32 I16 I16 ] { def clamp [ I32 I16 I16 -- I16 ] { dip2:int clamp } }
+inline patch [ I16 I16 I16 ] { def clamp [ I16 I16 I16 -- I16 ] { dip2:int clamp } }
+inline patch [ I8  I16 I16 ] { def clamp [ I8  I16 I16 -- I16 ] { dip2:int clamp } }
+inline patch [ U64 I16 I16 ] { def clamp [ U64 I16 I16 -- I16 ] { dip2:int clamp } }
+inline patch [ U32 I16 I16 ] { def clamp [ U32 I16 I16 -- I16 ] { dip2:int clamp } }
+inline patch [ U16 I16 I16 ] { def clamp [ U16 I16 I16 -- I16 ] { dip2:int clamp } }
+inline patch [ U8  I16 I16 ] { def clamp [ U8  I16 I16 -- I16 ] { dip2:int clamp } }
+inline patch [ F32 I16 I16 ] { def clamp [ F32 I16 I16 -- F32 ] { on2:f32 clamp } }
+inline patch [ F64 I16 I16 ] { def clamp [ F64 I16 I16 -- F64 ] { on2:f64 clamp } }
+
+inline patch [ Int I8 I8 ] { def clamp [ Int I8 I8 -- I8  ] { on2:int clamp i8-unsafe } }
+inline patch [ Nat I8 I8 ] { def clamp [ Nat I8 I8 -- I8  ] { dip2:int clamp } }
+inline patch [ I64 I8 I8 ] { def clamp [ I64 I8 I8 -- I8  ] { dip2:int clamp } }
+inline patch [ I32 I8 I8 ] { def clamp [ I32 I8 I8 -- I8  ] { dip2:int clamp } }
+inline patch [ I16 I8 I8 ] { def clamp [ I16 I8 I8 -- I8  ] { dip2:int clamp } }
+inline patch [ I8  I8 I8 ] { def clamp [ I8  I8 I8 -- I8  ] { dip2:int clamp } }
+inline patch [ U64 I8 I8 ] { def clamp [ U64 I8 I8 -- I8  ] { dip2:int clamp } }
+inline patch [ U32 I8 I8 ] { def clamp [ U32 I8 I8 -- I8  ] { dip2:int clamp } }
+inline patch [ U16 I8 I8 ] { def clamp [ U16 I8 I8 -- I8  ] { dip2:int clamp } }
+inline patch [ U8  I8 I8 ] { def clamp [ U8  I8 I8 -- I8  ] { dip2:int clamp } }
+inline patch [ F32 I8 I8 ] { def clamp [ F32 I8 I8 -- F32 ] { on2:f32 clamp } }
+inline patch [ F64 I8 I8 ] { def clamp [ F64 I8 I8 -- F64 ] { on2:f64 clamp } }
+
+inline patch [ Int U64 U64 ] { def clamp [ Int U64 U64 -- U64 ] { on2:int clamp u64 } }
+inline patch [ Nat U64 U64 ] { def clamp [ Nat U64 U64 -- U64 ] { dip2:int clamp } }
+inline patch [ I64 U64 U64 ] { def clamp [ I64 U64 U64 -- U64 ] { dip2:int clamp } }
+inline patch [ I32 U64 U64 ] { def clamp [ I32 U64 U64 -- U64 ] { dip2:int clamp } }
+inline patch [ I16 U64 U64 ] { def clamp [ I16 U64 U64 -- U64 ] { dip2:int clamp } }
+inline patch [ I8  U64 U64 ] { def clamp [ I8  U64 U64 -- U64 ] { dip2:int clamp } }
+inline patch [ U64 U64 U64 ] { def clamp [ U64 U64 U64 -- U64 ] { dip2:int clamp } }
+inline patch [ U32 U64 U64 ] { def clamp [ U32 U64 U64 -- U64 ] { dip2:int clamp } }
+inline patch [ U16 U64 U64 ] { def clamp [ U16 U64 U64 -- U64 ] { dip2:int clamp } }
+inline patch [ U8  U64 U64 ] { def clamp [ U8  U64 U64 -- U64 ] { dip2:int clamp } }
+inline patch [ F32 U64 U64 ] { def clamp [ F32 U64 U64 -- F32 ] { on2:f32 clamp } }
+inline patch [ F64 U64 U64 ] { def clamp [ F64 U64 U64 -- F64 ] { on2:f64 clamp } }
+
+inline patch [ Int U32 U32 ] { def clamp [ Int U32 U32 -- U32 ] { on2:int clamp u32 } }
+inline patch [ Nat U32 U32 ] { def clamp [ Nat U32 U32 -- U32 ] { dip2:int clamp } }
+inline patch [ I64 U32 U32 ] { def clamp [ I64 U32 U32 -- U32 ] { dip2:int clamp } }
+inline patch [ I32 U32 U32 ] { def clamp [ I32 U32 U32 -- U32 ] { dip2:int clamp } }
+inline patch [ I16 U32 U32 ] { def clamp [ I16 U32 U32 -- U32 ] { dip2:int clamp } }
+inline patch [ I8  U32 U32 ] { def clamp [ I8  U32 U32 -- U32 ] { dip2:int clamp } }
+inline patch [ U64 U32 U32 ] { def clamp [ U64 U32 U32 -- U32 ] { dip2:int clamp } }
+inline patch [ U32 U32 U32 ] { def clamp [ U32 U32 U32 -- U32 ] { dip2:int clamp } }
+inline patch [ U16 U32 U32 ] { def clamp [ U16 U32 U32 -- U32 ] { dip2:int clamp } }
+inline patch [ U8  U32 U32 ] { def clamp [ U8  U32 U32 -- U32 ] { dip2:int clamp } }
+inline patch [ F32 U32 U32 ] { def clamp [ F32 U32 U32 -- F32 ] { on2:f32 clamp } }
+inline patch [ F64 U32 U32 ] { def clamp [ F64 U32 U32 -- F64 ] { on2:f64 clamp } }
+
+inline patch [ Int U16 U16 ] { def clamp [ Int U16 U16 -- U16 ] { on2:int clamp u16 } }
+inline patch [ Nat U16 U16 ] { def clamp [ Nat U16 U16 -- U16 ] { dip2:int clamp } }
+inline patch [ I64 U16 U16 ] { def clamp [ I64 U16 U16 -- U16 ] { dip2:int clamp } }
+inline patch [ I32 U16 U16 ] { def clamp [ I32 U16 U16 -- U16 ] { dip2:int clamp } }
+inline patch [ I16 U16 U16 ] { def clamp [ I16 U16 U16 -- U16 ] { dip2:int clamp } }
+inline patch [ I8  U16 U16 ] { def clamp [ I8  U16 U16 -- U16 ] { dip2:int clamp } }
+inline patch [ U64 U16 U16 ] { def clamp [ U64 U16 U16 -- U16 ] { dip2:int clamp } }
+inline patch [ U32 U16 U16 ] { def clamp [ U32 U16 U16 -- U16 ] { dip2:int clamp } }
+inline patch [ U16 U16 U16 ] { def clamp [ U16 U16 U16 -- U16 ] { dip2:int clamp } }
+inline patch [ U8  U16 U16 ] { def clamp [ U8  U16 U16 -- U16 ] { dip2:int clamp } }
+inline patch [ F32 U16 U16 ] { def clamp [ F32 U16 U16 -- F32 ] { on2:f32 clamp } }
+inline patch [ F64 U16 U16 ] { def clamp [ F64 U16 U16 -- F64 ] { on2:f64 clamp } }
+
+inline patch [ Int U8 U8 ] { def clamp [ Int U8 U8 -- U8  ] { on2:int clamp u8 } }
+inline patch [ Nat U8 U8 ] { def clamp [ Nat U8 U8 -- U8  ] { dip2:int clamp } }
+inline patch [ I64 U8 U8 ] { def clamp [ I64 U8 U8 -- U8  ] { dip2:int clamp } }
+inline patch [ I32 U8 U8 ] { def clamp [ I32 U8 U8 -- U8  ] { dip2:int clamp } }
+inline patch [ I16 U8 U8 ] { def clamp [ I16 U8 U8 -- U8  ] { dip2:int clamp } }
+inline patch [ I8  U8 U8 ] { def clamp [ I8  U8 U8 -- U8  ] { dip2:int clamp } }
+inline patch [ U64 U8 U8 ] { def clamp [ U64 U8 U8 -- U8  ] { dip2:int clamp } }
+inline patch [ U32 U8 U8 ] { def clamp [ U32 U8 U8 -- U8  ] { dip2:int clamp } }
+inline patch [ U16 U8 U8 ] { def clamp [ U16 U8 U8 -- U8  ] { dip2:int clamp } }
+inline patch [ U8  U8 U8 ] { def clamp [ U8  U8 U8 -- U8  ] { dip2:int clamp } }
+inline patch [ F32 U8 U8 ] { def clamp [ F32 U8 U8 -- F32 ] { on2:f32 clamp } }
+inline patch [ F64 U8 U8 ] { def clamp [ F64 U8 U8 -- F64 ] { on2:f64 clamp } }
+
+inline patch [ F32 F32 F32 ] { def clamp [ F32 F32 F32 -- F32 ] { clamp-via-min-max } }
+inline patch [ F64 F32 F32 ] { def clamp [ F64 F32 F32 -- F64 ] { on2:f64 clamp } }
+inline patch [ Int F32 F32 ] { def clamp [ Int F32 F32 -- F32 ] { dip2:f32 clamp } }
+inline patch [ Nat F32 F32 ] { def clamp [ Nat F32 F32 -- F32 ] { dip2:f32 clamp } }
+inline patch [ I64 F32 F32 ] { def clamp [ I64 F32 F32 -- F32 ] { dip2:f32 clamp } }
+inline patch [ I32 F32 F32 ] { def clamp [ I32 F32 F32 -- F32 ] { dip2:f32 clamp } }
+inline patch [ I16 F32 F32 ] { def clamp [ I16 F32 F32 -- F32 ] { dip2:f32 clamp } }
+inline patch [ I8  F32 F32 ] { def clamp [ I8  F32 F32 -- F32 ] { dip2:f32 clamp } }
+inline patch [ U64 F32 F32 ] { def clamp [ U64 F32 F32 -- F32 ] { dip2:f32 clamp } }
+inline patch [ U32 F32 F32 ] { def clamp [ U32 F32 F32 -- F32 ] { dip2:f32 clamp } }
+inline patch [ U16 F32 F32 ] { def clamp [ U16 F32 F32 -- F32 ] { dip2:f32 clamp } }
+inline patch [ U8  F32 F32 ] { def clamp [ U8  F32 F32 -- F32 ] { dip2:f32 clamp } }
+
+inline patch [ F64 F64 F64 ] { def clamp [ F64 F64 F64 -- F64 ] { clamp-via-min-max } }
+inline patch [ F32 F64 F64 ] { def clamp [ F64 F64 F64 -- F64 ] { dip2:f64 clamp } }
+inline patch [ Int F64 F64 ] { def clamp [ Int F64 F64 -- F64 ] { dip2:f64 clamp } }
+inline patch [ Nat F64 F64 ] { def clamp [ Nat F64 F64 -- F64 ] { dip2:f64 clamp } }
+inline patch [ I64 F64 F64 ] { def clamp [ I64 F64 F64 -- F64 ] { dip2:f64 clamp } }
+inline patch [ I32 F64 F64 ] { def clamp [ I32 F64 F64 -- F64 ] { dip2:f64 clamp } }
+inline patch [ I16 F64 F64 ] { def clamp [ I16 F64 F64 -- F64 ] { dip2:f64 clamp } }
+inline patch [ I8  F64 F64 ] { def clamp [ I8  F64 F64 -- F64 ] { dip2:f64 clamp } }
+inline patch [ U64 F64 F64 ] { def clamp [ U64 F64 F64 -- F64 ] { dip2:f64 clamp } }
+inline patch [ U32 F64 F64 ] { def clamp [ U32 F64 F64 -- F64 ] { dip2:f64 clamp } }
+inline patch [ U16 F64 F64 ] { def clamp [ U16 F64 F64 -- F64 ] { dip2:f64 clamp } }
+inline patch [ U8  F64 F64 ] { def clamp [ U8  F64 F64 -- F64 ] { dip2:f64 clamp } }
+
+||| Representation of a positional base.
+data Base {
+    Unsafe [ Nat ]
+    --
+    def Bin [ Base ] { 2u  Base.Unsafe }
+    def Oct [ Base ] { 8u  Base.Unsafe }
+    def Dec [ Base ] { 10u Base.Unsafe }
+    def Hex [ Base ] { 16u Base.Unsafe }
+    def Base [ Nat -- Base ] { 2u 36u clamp Base.Unsafe }
+
+    inline def /Base [ Base -- Nat ] { /Unsafe }
+    inline def nat [ Base -- Nat ] { /Unsafe }
+
+    def last-digit [ Nat Base -- Nat Byte ] {
+        /Unsafe divmod u8-wrap
+        dup 10u8 < if(48u8, 55u8) add-wrap byte
+    }
+
+    def digits; [ +Str Nat Base -- +Str ] {
+        \base
+        0u \num-digits
+        0u \reversed
+        while(
+            @base nat divmod
+            @reversed(@base nat * +)
+            @num-digits(1+)
+            dup 0>
+        )
+        drop
+        @num-digits repeat(
+            @reversed(@base last-digit emit-unsafe;)
+        )
+    }
+}

@@ -1,0 +1,45 @@
+module std.path
+
+import std.prelude
+import std.byte
+import std.str
+import std.list
+import std.maybe
+
+struct Path {
+    Str
+    --
+    inline {
+        def str     { /Path }
+        def =       { on2:str =  }
+        def <       { on2:str <  }
+        def <=      { on2:str <= }
+        def compare { on2:str compare }
+        def empty?  { str empty? }
+    }
+
+    def join-with [ Path Str Path -- Path ] {
+        dip(dip:str cat) str cat Path
+    }
+
+    def join [ +World Path Path -- +World Path ] { dip(running-os path-separator) join-with }
+    def join-unix [ Path Path -- Path ] { dip("/") join-with }
+
+    def split [ +World Path -- +World Nest(Str) ] {
+        /Path unsafe:split-byte(running-os byte-is-path-separator?)
+    }
+
+    def split-last [ +World Path -- +World Path Maybe(Str) ] {
+        /Path unsafe:split-last-byte(running-os byte-is-path-separator?) dip(Path)
+    }
+
+    def str; [ +Str Path -- +Str ] { /Path ; }
+    def repr; [ +Str Path -- +Str ] { /Path repr; " Path" ; }
+    def path; [ Path +Str -- +Str ] { /Path ; }
+
+    def normalize [ +World Path -- +World Path ] { split uncons dip(Path) for(Path join) }
+    def parent [ +World Path -- +World Path ] {
+        split-last else(".." Path join)
+    }
+
+}

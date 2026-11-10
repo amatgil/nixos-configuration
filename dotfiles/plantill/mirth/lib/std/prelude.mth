@@ -1,0 +1,870 @@
+module std.prelude
+
+import std.maybe
+import std.str
+import std.byte
+import std.list
+import std.number
+
+||| The identity function.
+||| [ -- ]
+alias id prim-id
+
+||| Duplicate top value.
+||| [ a -- a a ]
+alias dup prim-dup
+
+||| Drop top value.
+||| [ a -- ]
+alias drop prim-drop
+
+||| Run function on current stack.
+||| [ *a [ *a -- *b ] -- *b ]
+alias run prim-run
+
+||| Swap the top two values.
+||| [ a b -- b a ]
+alias swap prim-swap
+
+||| Swap the top two resources.
+||| [ +a +b -- +b +a ]
+alias rswap prim-rswap
+
+||| Execute <b>f</b> under top value.
+||| [ ( *a -- *b ) *a x -- *b x ]
+alias dip(f) prim-dip
+
+||| Execute <b>f</b> under top resource.
+||| [ ( *a -- *b ) *a +x -- *b +x ]
+alias rdip(f) prim-rdip
+
+||| Execute <b>f</b> and <b>g</b> repeatedly while <b>f</b> returns <b>True</b>.
+||| [ ( *x -- *x Bool, *x -- *x ) *x -- *x ]
+alias while(f,g) prim-while
+
+||| Execute <b>f</b> repeatedly while it returns <b>True</b>.
+inline def while(f) [ (*x -- *x Bool) *x -- *x ] {
+    True while(dup, drop f) drop
+}
+
+||| Execute <b>f</b> and <b>g</b> repeatedly until <b>f</b> returns <b>True</b>.
+inline def until(f, g) [ (*x -- *x Bool, *x -- *x) *x -- *x ] {
+    while(f not, g)
+}
+
+||| Execute <b>f</b> repeatedly until <b>f</b> returns <b>True</b>.
+inline def until(f) [ (*x -- *x Bool)  *x -- *x ] {
+    False while(dup not, drop f) drop
+}
+
+||| Boolean value, either <b>True</b> or <b>False</b>.
+patch Bool {
+    ||| True boolean.
+    ||| [ -- Bool ]
+    alias True prim-bool-true
+
+    ||| False boolean.
+    ||| [ -- Bool ]
+    alias False prim-bool-false
+
+    ||| Alternate name for <b>True</b>
+    ||| [ -- Bool ]
+    alias Yes prim-bool-true
+
+    ||| Alternate name for <b>False</b>
+    ||| [ -- Bool ]
+    alias No prim-bool-false
+
+    ||| Logical AND: Return <b>True</b> if both inputs are <b>True</b>. Otherwise return <b>False</b>.
+    ||| [ Bool Bool -- Bool ]
+    alias and prim-bool-and
+
+    ||| Logical OR: Return <b>True</b> if either input is <b>True</b>. Otherwise return <b>False</b>.
+    ||| [ Bool Bool -- Bool ]
+    alias or prim-bool-or
+
+    ||| Logical NOT
+    ||| [ Bool -- Bool ]
+    alias not prim-bool-not
+
+    ||| Equality for booleans. Return <b>True</b> if both inputs are equal.
+    inline def = [ Bool Bool -- Bool ] { if(id,not) }
+
+    ||| Execute <b>f</b> if top value is <b>True</b>, and <b>g</b> if top value is <b>False</b>.
+    ||| [ (*a -- *b, *a -- *b) *a Bool -- *b ]
+    alias if(f,g) prim-if
+
+    ||| Execute <b>f</b> if top value is <b>True</b>.
+    inline def then(f) [ (*a -- *a) *a Bool -- *a ] { if(f, id) }
+
+    ||| Execute <b>f</b> if top value is <b>False</b>.
+    inline def else(f) [ (*a -- *a) *a Bool -- *a ] { if(id, f) }
+
+    ||| Short-circuiting logical OR operation.
+    ||| Execute <b>f</b> if top value is <b>False</b>, otherwise return <b>True</b>.
+    inline def or(p) [ (*a -- *a Bool) *a Bool -- *a Bool ] { if(True, p) }
+
+    ||| Short-circuiting logical AND operation.
+    ||| Execute <b>f</b> if top value is <b>True</b>, otherwise return <b>False</b>.
+    inline def and(p) [ (*a -- *a Bool) *a Bool -- *a Bool ] { if(p, False) }
+
+    ||| Convert boolean to 0 (if false) or 1 (if true).
+    inline def int [ Bool -- Int ] { if(1,0) }
+
+    ||| Convert boolean to 0 (if false) or 1 (if true).
+    inline def nat [ Bool -- Nat ] { if(1u,0u) }
+
+    ||| Convert boolean to 0 (if false) or 1 (if true).
+    inline def u8 [ Bool -- U8 ] { if(1u8, 0u8) }
+
+    ||| Convert boolean to 0 (if false) or 1 (if true).
+    inline def u16 [ Bool -- U16 ] { if(1u16, 0u16) }
+
+    ||| Convert boolean to 0 (if false) or 1 (if true).
+    inline def u32 [ Bool -- U32 ] { if(1u32, 0u32) }
+
+    ||| Convert boolean to 0 (if false) or 1 (if true).
+    inline def u64 [ Bool -- U64 ] { if(1u64, 0u64) }
+
+    ||| Convert boolean to 0 (if false) or 1 (if true).
+    inline def i8 [ Bool -- I8 ] { if(1i8, 0i8) }
+
+    ||| Convert boolean to 0 (if false) or 1 (if true).
+    inline def i16 [ Bool -- I16 ] { if(1i16, 0i16) }
+
+    ||| Convert boolean to 0 (if false) or 1 (if true).
+    inline def i32 [ Bool -- I32 ] { if(1i32, 0i32) }
+
+    ||| Convert boolean to 0 (if false) or 1 (if true).
+    inline def i64 [ Bool -- I64 ] { if(1i64, 0i64) }
+
+    ||| Output a code-like representation.
+    def repr; [ +Str |- Bool -- ] { if("True", "False") ; }
+}
+
+||| <b>True</b> boolean.
+||| [ -- Bool ]
+alias True Bool.True
+
+||| <b>False</b> boolean.
+||| [ -- Bool ]
+alias False Bool.False
+
+||| Alternate name for <b>True</b>
+||| [ -- Bool ]
+alias Yes True
+
+||| Alternate name for <b>False</b>
+||| [ -- Bool ]
+alias No False
+
+||| Short-circuiting OR for predicates that consume top value.
+inline def or1(f,g) [ (*x a -- *x Bool, *x a -- *x Bool) *x a -- *x Bool ] {
+    dup f if(drop True, g)
+}
+
+||| Short-circuiting AND for predicates that consume top value.
+inline def and1(f,g) [ (*x a -- *x Bool, *x a -- *x Bool) *x a -- *x Bool ] {
+    dup f if(g, drop False)
+}
+
+||| Short-circuiting OR for predicates that consumes top two values.
+inline def or2(f,g) [ (*x a b -- *x Bool, *x a b -- *x Bool) *x a b -- *x Bool ] {
+    dup2 f if(drop2 True, g)
+}
+
+||| Short-circuiting AND for predicates that consumes top two values.
+inline def and2(f,g) [ (*x a b -- *x Bool, *x a b -- *x Bool) *x a b -- *x Bool ] {
+    dup2 f if(g, drop2 False)
+}
+
+||| Short-circuiting three-way OR for predicates that consume top value.
+inline def or1(f,g,h) { or1(f,or1(g,h)) }
+
+||| Short-circuiting four-way OR for predicatess that consume top value.
+inline def or1(f,g,h,i) { or1(f,or1(g,or1(h,i))) }
+
+||| Short-circuiting three-way AND for predicates that consume top value.
+inline def and1(f,g,h) { and1(f,and1(g,h)) }
+
+||| Short-circuiting four-way AND for predicates that consume top value.
+inline def and1(f,g,h,i) { and1(f,and1(g,and1(h,i))) }
+
+||| Conditional statement with predicate that consumes top value.
+||| If <b>p</b> returns <b>True</b> on top value, drop it and execute <b>f</b>.
+||| Otherwise execute <b>g</b>.
+def cond1(p,f,g) [ (*x a -- *x Bool, *x -- *y, *x a -- *y) *x a -- *y ] {
+    sip:p swap if(drop f,g)
+}
+
+||| Cascading conditional statement with predicate that consumes top value.
+||| If <b>p1</b> returns <b>True</b>, execute <b>f1</b>.
+||| Otherwise if <b>p2</b> returns <b>True</b>, execute <b>f2</b>.
+||| Otherwise execute <b>g</b>
+inline def cond1(p1,f1,p2,f2,g) [
+    (
+        *x a -- *x Bool, *x -- *y,
+        *x a -- *x Bool, *x -- *y,
+        *x a -- *y
+    ) *x a -- *y
+] {
+    cond1(p1, f1, cond1(p2, f2, g))
+}
+
+||| Cascading conditional statement with predicate that consumes top value.
+||| If <b>p1</b> returns <b>True</b>, execute <b>f1</b>.
+||| Otherwise if <b>p2</b> returns <b>True</b>, execute <b>f2</b>.
+||| Otherwise if <b>p3</b> returns <b>True</b>, execute <b>f3</b>.
+||| Otherwise execute <b>g</b>
+inline def cond1(p1,f1,p2,f2,p3,f3,g) [
+    (
+        *x a -- *x Bool, *x -- *y,
+        *x a -- *x Bool, *x -- *y,
+        *x a -- *x Bool, *x -- *y,
+        *x a -- *y
+    ) *x a -- *y
+] {
+    cond1(p1, f1, cond1(p2, f2, cond1(p3, f3, g)))
+}
+
+||| Cascading conditional statement with predicate that consumes top value.
+||| If <b>p1</b> returns <b>True</b>, execute <b>f1</b>.
+||| Otherwise if <b>p2</b> returns <b>True</b>, execute <b>f2</b>.
+||| Otherwise if <b>p3</b> returns <b>True</b>, execute <b>f3</b>.
+||| Otherwise if <b>p3</b> returns <b>True</b>, execute <b>f3</b>.
+||| Otherwise if <b>p4</b> returns <b>True</b>, execute <b>f4</b>.
+||| Otherwise execute <b>g</b>
+inline def cond1(p1,f1,p2,f2,p3,f3,p4,f4,g) [
+    (
+        *x a -- *x Bool, *x -- *y,
+        *x a -- *x Bool, *x -- *y,
+        *x a -- *x Bool, *x -- *y,
+        *x a -- *x Bool, *x -- *y,
+        *x a -- *y
+    ) *x a -- *y
+] {
+    cond1(p1, f1, cond1(p2, f2, cond1(p3, f3, cond1(p4, f4, g))))
+}
+
+||| Cascading conditional statement with predicate that consumes top value.
+||| If <b>p1</b> returns <b>True</b>, execute <b>f1</b>.
+||| Otherwise if <b>p2</b> returns <b>True</b>, execute <b>f2</b>.
+||| Otherwise if <b>p3</b> returns <b>True</b>, execute <b>f3</b>.
+||| Otherwise if <b>p3</b> returns <b>True</b>, execute <b>f3</b>.
+||| Otherwise if <b>p4</b> returns <b>True</b>, execute <b>f4</b>.
+||| Otherwise if <b>p5</b> returns <b>True</b>, execute <b>f5</b>.
+||| Otherwise execute <b>g</b>
+inline def cond1(p1,f1,p2,f2,p3,f3,p4,f4,p5,f5,g) [
+    (
+        *x a -- *x Bool, *x -- *y,
+        *x a -- *x Bool, *x -- *y,
+        *x a -- *x Bool, *x -- *y,
+        *x a -- *x Bool, *x -- *y,
+        *x a -- *x Bool, *x -- *y,
+        *x a -- *y
+    ) *x a -- *y
+] {
+    cond1(p1, f1, cond1(p2, f2, cond1(p3, f3, cond1(p4, f4, cond1(p5, f5, g)))))
+}
+
+inline {
+    def-type EnumValue I64
+    def Int.enum-value [ Int -- EnumValue ] { i64 }
+    def I64.enum-value [ I64 -- EnumValue ] { }
+    def I32.enum-value [ I32 -- EnumValue ] { i64 }
+    def I16.enum-value [ I16 -- EnumValue ] { i64 }
+    def  I8.enum-value [ I8  -- EnumValue ] { i64 }
+    def Nat.enum-value [ Nat -- EnumValue ] { i64 }
+    def U64.enum-value [ U64 -- EnumValue ] { i64 }
+    def U32.enum-value [ U32 -- EnumValue ] { i64 }
+    def U16.enum-value [ U16 -- EnumValue ] { i64 }
+    def  U8.enum-value [ U8  -- EnumValue ] { i64 }
+
+    def-type TableIndex U64
+    def Int.table-index [ Int -- TableIndex ] { nat u64 }
+    def I64.table-index [ I64 -- TableIndex ] { int table-index }
+    def I32.table-index [ I32 -- TableIndex ] { int table-index }
+    def I16.table-index [ I16 -- TableIndex ] { int table-index }
+    def  I8.table-index [ I8  -- TableIndex ] { int table-index }
+    def Nat.table-index [ Nat -- TableIndex ] { u64 }
+    def U64.table-index [ U64 -- TableIndex ] { }
+    def U32.table-index [ U64 -- TableIndex ] { u64 }
+    def U16.table-index [ U64 -- TableIndex ] { u64 }
+    def  U8.table-index [ U64 -- TableIndex ] { u64 }
+}
+
+data OS {
+    0 Unknown
+    1 Windows
+    2 Linux
+    3 Mac
+    --
+    inline def Min [ OS ] { OS.Unknown }
+    inline def Max [ OS ] { OS.Mac }
+    inline def +World.running-os [ +World |- OS ] { prim-sys-os OS.I64 }
+    inline def int [ OS -- Int ] { enum-value int }
+    inline def = [ OS OS -- Bool ] { on2:enum-value = }
+    inline def I64 [ I64 -- OS ] { int OS.Int }
+    def Int [ Int -- OS ] {
+        dup OS.Min OS.Max on2:int in-range if(
+            enum-value OS.from-enum-value-unsafe,
+            drop OS.Unknown
+        )
+    }
+    def is-windows? { OS.Windows = }
+    def is-linux? { OS.Linux = }
+    def is-macos? { OS.Mac = }
+    def path-separator {
+        is-windows? if("\\", "/")
+    }
+    def byte-is-path-separator? [ Byte OS -- Bool ] {
+        { Windows -> or1(Byte.B'/' =, Byte.B'\' =) }
+        { Linux -> Byte.B'/' = }
+        { Mac -> Byte.B'/' = }
+        { Unknown -> Byte.B'/' = }
+    }
+}
+
+data Arch {
+    0 Unknown
+    1 I386
+    2 AMD64
+    3 ARM64
+    --
+    inline def Min [ Arch ] { Arch.Unknown }
+    inline def Max [ Arch ] { Arch.ARM64 }
+    inline def +World.running-arch [ +World -- +World Arch ] { prim-sys-arch Arch.I64 }
+    inline def int [ Arch -- Int ] { enum-value int }
+    inline def = [ Arch Arch -- Bool ] { on2:int = }
+    inline def I64 [ I64 -- Arch ] { int Arch.Int }
+    def Int [ Int -- Arch ] {
+        dup Arch.Min Arch.Max on2:int in-range if(
+            enum-value Arch.from-enum-value-unsafe,
+            drop Arch.Unknown
+        )
+    }
+}
+
+inline def raw-argc [ +World +Unsafe |- Int ] { prim-sys-argc int }
+inline def raw-argv [ +World +Unsafe |- Ptr ] { prim-sys-argv }
+
+||| Dig up the third value, placing it on top. The inverse of <b>bury</b>.
+inline def dig [ x a b -- a b x ] { dip:swap swap }
+alias rotl dig
+
+||| Dig up the fourth value, placing it on top. The inverse of <b>buury</b>.
+inline def diig [ x a b c -- a b c x ] { dip:dig  swap }
+alias rot4l diig
+
+||| Dig up the fifth value, placing it on top. The inverse of <b>buuury</b>.
+inline def diiig [ x a b c d -- a b c d x ] { dip:diig swap }
+
+||| Bury the top value down below the third. The inverse of <b>dig</b>.
+inline def bury [ a b x -- x a b ] { swap dip:swap }
+alias rotr bury
+
+||| Bury the top value below the fourth. The inverse of <b>diig</b>.
+inline def buury [ a b c x -- x a b c ] { swap dip:bury }
+alias rot4r buury
+
+||| Bury the top value below the fifth. The inverse of <b>diiig</b>.
+inline def buuury [ a b c d x -- x a b c d ] { swap dip:buury }
+
+||| Dig up the third resource, placing it on top. The inverse of <b>rbury</b>.
+inline def rdig [ +x +a +b -- +a +b +x ] { rdip:rswap rswap }
+alias rrotl rdig
+
+||| Dig up the fourth resource, placing it on top. The inverse of <b>rbuury</b>.
+inline def rdiig [ +x +a +b +c -- +a +b +c +x ] { rdip:rdig rswap }
+alias rrot4l rdiig
+
+||| Dig up the fifth resource, placing it on top. The inverse of <b>rbuuury</b>.
+inline def rdiiig [ +x +a +b +c +d -- +a +b +c +d +x ] { rdip:rdiig rswap }
+
+||| Bury the top resource below the third. The inverse of <b>rdig</b>.
+inline def rbury [ +a +b +x -- +x +a +b ] { rswap rdip:rswap }
+alias rrotr rbury
+
+||| Bury the top resource below the fourth. The inverse of <b>rdiig</b>.
+inline def rbuury [ +a +b +c +x -- +x +a +b +c ] { rswap rdip:rbury }
+alias rrot4r rbuury
+
+||| Bury the top resource below the fifth. The inverse of <b>rdiiig</b>.
+inline def rbuuury [ +a +b +c +d +x -- +x +a +b +c +d ] { rswap rdip:rbuury }
+
+||| Dup the second value, placing the copy on top.
+inline def over [ a b |- a ] { dip:dup swap }
+
+||| Dup the third value, placing the copy on top.
+inline def over2 [ a b1 b2 |- a ] { dip:over swap }
+alias oover over2
+
+||| Dup the fourth value, placing the copy on top.
+inline def over3 [ a b1 b2 b3 |- a ] { dip:over2 swap }
+alias ooover over3
+
+||| Dup the fifth value, placing the copy on top.
+inline def over4 [ a b1 b2 b3 b4 |- a ] { dip:over3 swap }
+alias oooover over4
+
+||| Dup the top value, placing the copy below the second.
+inline def tuck [ a b -- b a b ] { dup dip:swap }
+
+||| Drop the second value.
+inline def nip [ a b -- b ] { dip:drop }
+
+||| Swap two pairs of values.
+inline def swap2 [ a1 a2 b1 b2 -- b1 b2 a1 a2 ] { dip:rotr rotr }
+alias 2swap swap2
+
+||| Duplicate a pair of values.
+inline def dup2 [ a b -- a b a b ] { over over }
+alias 2dup dup2
+
+||| Duplicate a triple of values.
+inline def dup3 [ a b c -- a b c a b c ] { dip:2dup dup dip:bury }
+alias 3dup dup3
+
+||| Perform action under top two values.
+inline def dip2(f) [ (*a -- *b) *a c1 c2 -- *b c1 c2 ] { dip:dip:f }
+alias 2dip(f) dip2
+
+||| Perform action under top three values.
+inline def dip3(f) [ (*a -- *b) *a c1 c2 c3 -- *b c1 c2 c3 ] { dip:dip2:f }
+alias 3dip(f) dip3
+
+||| Perform action under top four values.
+inline def dip4(f) [ (*a -- *b) *a c1 c2 c3 c4 -- *b c1 c2 c3 c4 ] { dip:dip3:f }
+alias 4dip(f) dip4
+
+||| Perform action under top five values.
+inline def dip5(f) [ (*a -- *b) *a c1 c2 c3 c4 c5 -- *b c1 c2 c3 c4 c5 ] { dip:dip4:f }
+alias 5dip(f) dip5
+
+||| Perform action while hiding second value.
+inline def dip_(f) [ (*a x -- *b y) *a c x -- *b c y ] { swap dip(f) swap }
+
+||| Perform action while hiding second resource.
+inline def rdip_(f) [ (*a +r1 -- *b +r2) *a +c +r1 -- *b +c +r2 ] { rswap rdip(f) rswap }
+
+||| Perform action under two resources.
+inline def rdip2(f) [ (*a -- *b) *a +c1 +c2 -- *b +c1 +c2 ] { rdip(rdip(f)) }
+
+||| Perform action under three resources.
+inline def rdip3(f) [ (*a -- *b) *a +c1 +c2 +c3 -- *b +c1 +c2 +c3 ] { rdip(rdip2(f)) }
+
+||| Perform action while preserving top value.
+inline def sip(f) [ (*a x -- *b) *a x -- *b x ] { dup dip(f) }
+
+||| Perform action while preserving top two values.
+inline def sip2(f) [ (*a x1 x2 -- *b) *a x1 x2 -- *b x1 x2 ] { dup2 dip2(f) }
+
+||| Perform action while preserving top value under the second value.
+inline def sip_(f) [ (*a x -- *b y) *a  x -- *b x y ] { dup  dip(f) swap }
+
+||| Apply <b>f</b> on top two values.
+inline def both(f) [ *x |- (a -- b) a a -- b b ] {
+    dip(f) dip_(f)
+}
+alias on2(f) both
+
+||| Apply <b>f</b> on second value and <b>g</b> on top value.
+inline def on2(f,g) [ ( *a x1 -- *b x2, *b y1 -- *c y2 ) *a x1 y1 -- *c x2 y2 ] {
+    dip(f) dip_(g)
+}
+
+||| Apply <b>f</b> on third value, <b>g</b> on second value, and <b>h</b> on top value.
+inline def on3(f,g,h) [
+    ( *a x1 -- *b x2, *b y1 -- *c y2, *c z1 -- *d z2 )
+    *a x1 y1 z1 -- *d x2 y2 z2
+] {
+    dip:on2(f,g) dip_:dip_(h)
+}
+
+inline def on3(f) [ *a |- (x -- y) x x x -- y y y ] {
+    dip(dip(f) f) f
+}
+
+||| Apply <b>f</b> on fourth value, <b>g</b> on third value, <b>h</b> on second value, and <b>i</b> on top value.
+inline def on4(f,g,h,i) [
+    ( *a x1 -- *b x2, *b y1 -- *c y2, *c z1 -- *d z2, *d w1 -- *e w2 )
+    *a x1 y1 z1 w1 -- *e x2 y2 z2 w2
+] {
+    dip:on3(f,g,h) dip_:dip_:dip_(i)
+}
+inline def on4(f) [ *a |- (x -- y) x x x x -- y y y y ] {
+    dip(dip(dip(f) f) f) f
+}
+
+||| Apply <b>f</b> on second pair of values, and <b>g</b> on top pair of values.
+inline def 2on2(f,g) [ (*x a1 b1 -- *y c1, *y a2 b2 -- *z c2) *x a1 b1 a2 b2 -- *z c1 c2 ] {
+    dip2(f) rotl dip(g) swap
+}
+
+||| Apply <b>f</b> on top two pairs of values.
+inline def 2on2(f) [ *x |- (a b -- c) a b a b -- c c ] { 2on2(f,f) }
+
+||| Drop two values.
+inline def drop2 [ a b -- ] { drop drop }
+
+||| Drop three values.
+inline def drop3 [ a b c -- ] { drop drop drop }
+
+||| Drop four values.
+def drop4 [ a b c d -- ] { drop drop drop drop }
+
+||| Drop five values.
+def drop5 [ a b c d e -- ] { drop drop drop drop drop }
+
+||| Drop six values.
+def drop6 [ a b c d e f -- ] { drop drop drop drop drop drop }
+
+||| Drop top two resources.
+||| Depends on an <b>rdrop</b> method for both resources.
+def rdrop2 (rd1 {rdrop}, rd2 {rdrop}) [ ( +a --, +b -- ) +a +b -- ] { rd2 rd1 }
+
+||| Drop top three resources.
+||| Depends on an <b>rdrop</b> method for all three resources.
+def rdrop3 (rd1 {rdrop}, rd2 {rdrop}, rd3 {rdrop}) [ ( +a --, +b --, +c -- ) +a +b +c -- ] { rd3 rd2 rd1 }
+
+||| Reverse the order of top three values.
+def flip3 [ a b c -- c b a ] { >x1 >x2 >x3 x1> x2> x3> }
+
+||| Reverse the order of top four values.
+def flip4 [ a b c d -- d c b a ] { >x1 >x2 >x3 >x4 x1> x2> x3> x4> }
+
+||| Repeat an action a number of times.
+def repeat(f) [ (*a -- *a)     *a Nat -- *a ] { while(dup 0>, dip(f) pred) drop }
+
+||| Repeat an action a number of times, counting up from zero to one minus the number of repeats.
+def count(f) [ (*a Nat -- *a) *a Nat -- *a ] { 0u  swap repeat(dup dip(f) 1+)   drop }
+
+||| Repeat an action a number of times, counting down from one minus the number of repeats, down to zero inclusive.
+def countdown(f) [ (*a Nat -- *a) *a Nat -- *a ] { dup swap repeat(pred dup dip(f)) drop }
+
+data Comparison {
+    -1 LT
+    0 EQ
+    +1 GT
+    --
+    inline {
+        def eq? [ Comparison -- Bool ] { enum-value 0=  }
+        def lt? [ Comparison -- Bool ] { enum-value 0<  }
+        def le? [ Comparison -- Bool ] { enum-value 0>= }
+        def gt? [ Comparison -- Bool ] { enum-value 0>  }
+        def ge? [ Comparison -- Bool ] { enum-value 0>= }
+        def ne? [ Comparison -- Bool ] { enum-value 0<> }
+    }
+    def reverse [ Comparison -- Comparison ] {
+        { LT -> Comparison.GT }
+        { EQ -> Comparison.EQ }
+        { GT -> Comparison.LT }
+    }
+    def repr; [ +Str Comparison -- +Str ] { LT -> "LT";, EQ -> "EQ";, GT -> "GT"; }
+}
+
+data PartialComparison {
+    -1 LT
+     0 EQ
+    +1 GT
+     2 NC
+    --
+    def eq? [ PartialComparison -- Bool ] { EQ -> Yes, _ -> drop No }
+    def lt? [ PartialComparison -- Bool ] { LT -> Yes, _ -> drop No }
+    def le? [ PartialComparison -- Bool ] { EQ -> Yes, LT -> Yes, _ -> drop No }
+    def gt? [ PartialComparison -- Bool ] { GT -> Yes, _ -> drop No }
+    def ge? [ PartialComparison -- Bool ] { EQ -> Yes, GT -> Yes, _ -> drop No }
+    def ne? [ PartialComparison -- Bool ] { eq? not }
+    def nc? [ PartialComparison -- Bool ] { NC -> Yes, _ -> drop No }
+    def reverse [ PartialComparison -- PartialComparison ] {
+        { LT -> PartialComparison.GT }
+        { EQ -> PartialComparison.EQ }
+        { GT -> PartialComparison.LT }
+        { NC -> PartialComparison.NC }
+    }
+    def repr; [ +Str PartialComparison -- +Str ] {
+        { LT -> "LT"; }
+        { EQ -> "EQ"; }
+        { GT -> "GT"; }
+        { NC -> "NC"; }
+    }
+}
+
+def compare-via-eq-lt (eq {=}, lt {<}) [ (a a -- Bool, a a -- Bool) a a -- Comparison ] {
+    dup2 eq if(drop2 Comparison.EQ, lt if(Comparison.LT, Comparison.GT))
+}
+def partial-compare-via-eq-lt (eq {=}, lt {<}) [ (a a -- Bool, a a -- Bool) a a -- PartialComparison ] {
+    dup2 eq if(
+        drop2 PartialComparison.EQ,
+        dup2 lt if(
+            drop2 PartialComparison.LT,
+            swap lt if(PartialComparison.GT, PartialComparison.NC)
+        )
+    )
+}
+
+inline {
+
+    def divmod (f{.div}, g{.mod}) [ *x |- (a b -- c, a b -- d) a b -- c d ] { sip2:f g }
+    def == (eq {=})  [ (*z a b -- *z c) *z a b -- *z c ] { eq }
+    def >  (lt {<})  [ (*z a b -- *z c) *z b a -- *z c ] { swap lt }
+    def >= (le {<=}) [ (*z a b -- *z c) *z b a -- *z c ] { swap le }
+    def <> (eq {=}, f {not})  [ (*z a b -- *z c, *z c -- *z d) *z a b -- *z d ] { eq f }
+
+    def 0=       (eq  {=       }) [ (*z a Nat -- *z b) *z a -- *z b ] { 0u eq }
+    def 0<       (lt  {<       }) [ (*z a Nat -- *z b) *z a -- *z b ] { 0u lt }
+    def 0<=      (le  {<=      }) [ (*z a Nat -- *z b) *z a -- *z b ] { 0u le }
+    def 0>       (gt  {>       }) [ (*z a Nat -- *z b) *z a -- *z b ] { 0u gt }
+    def 0>=      (ge  {>=      }) [ (*z a Nat -- *z b) *z a -- *z b ] { 0u ge }
+    def 0<>      (ne  {<>      }) [ (*z a Nat -- *z b) *z a -- *z b ] { 0u ne }
+    def 0compare (cmp {.compare}) [ (*z a Nat -- *z b) *z a -- *z b ] { 0u cmp }
+    def 0min     (min {.min    }) [ (*z a Nat -- *z b) *z a -- *z b ] { 0u min }
+    def 0max     (max {.max    }) [ (*z a Nat -- *z b) *z a -- *z b ] { 0u max }
+
+    def max-via-lt (lt {<}) [ (a a -- Bool) a a -- a ] { dup2      lt if(nip, drop) }
+    def min-via-lt (lt {<}) [ (a a -- Bool) a a -- a ] { dup2 swap lt if(nip, drop) }
+    def clamp-via-min-max (f {min}, g {max}) [ *x |- (a c -- d, d b -- e) a b c -- e ] { swap dip:f g }
+    def in-range (le1 {<=}, le2 {<=}) [ *x |- (b a -- Bool, a b -- Bool) a b b -- Bool ] {
+        dip(swap dup dip:le1) rotl if(le2, drop2 False)
+    }
+}
+
+def clamp-via-lt (lt {<}) [ (a a -- Bool) a a a -- a ] { dip(max-via-lt:lt) min-via-lt:lt }
+
+###########
+# Numbers #
+###########
+
+inline {
+    def |Byte| [ Nat ] { 1u }
+    def |U8|   [ Nat ] { 1u }
+    def |U16|  [ Nat ] { 2u }
+    def |U32|  [ Nat ] { 4u }
+    def |U64|  [ Nat ] { 8u }
+    def |I8|   [ Nat ] { 1u }
+    def |I16|  [ Nat ] { 2u }
+    def |I32|  [ Nat ] { 4u }
+    def |I64|  [ Nat ] { 8u }
+    def |F32|  [ Nat ] { 4u }
+    def |F64|  [ Nat ] { 8u }
+    def |Ptr|  [ Nat ] { prim-ptr-size nat }
+}
+
+data +Unsafe { +Unsafe }
+
+def unsafe(f) [ (*a +Unsafe -- *b +Unsafe) *a -- *b ] {
+    +Unsafe f /+Unsafe
+}
+
+||| Unmanaged raw pointer, possibly null.
+data Ptr? {
+    Unsafe [ Ptr ]
+    --
+    def None [ -- Ptr? ] { Ptr?.Null }
+    def Some [ Ptr -- Ptr? ] { Ptr?.Unsafe }
+    def Null [ -- Ptr? ] { unsafe(prim-ptr-nil Ptr?.Unsafe) }
+    def null? [ Ptr? -- Bool ] { unsafe(/Unsafe prim-ptr-nil prim-ptr-eq) }
+    def =  [ Ptr? Ptr? -- Bool ] { unsafe(both:/Unsafe prim-ptr-eq) }
+    def if?(f,g) [ (*a Ptr -- *b, *a -- *b) *a Ptr? -- *b ] {
+        dup null? if(drop g, /Unsafe f)
+    }
+    def for(f) [ (*a Ptr -- *a) *a Ptr? -- *a ] { if?(f, id) }
+    def unwrap(f) [ (*a -- *a Ptr) *a Ptr? -- *a Ptr ] { if?(id, f) }
+    def >Maybe [ Ptr? -- Maybe(Ptr) ] { if?(Some, None) }
+}
+
+||| Unmanaged raw pointer, not null (except in unsafe contexts).
+inline patch Ptr {
+    def >Ptr? [ Ptr -- Ptr? ] { Ptr?.Unsafe }
+
+    # def = (f{ptr=}) [ *ctx |- ( a ptr:Ptr -- b ) a Ptr -- b ] { >ptr f }
+    # def + (f{ptr+}) [ *ctx |- ( a ptr:Ptr -- b ) a Ptr -- b ] { >ptr f }
+    # def - (f{ptr-}) [ *ctx |- ( a ptr:Ptr -- b ) a Ptr -- b ] { >ptr f }
+    # def < (f{ptr<}) [ *ctx |- ( a ptr:Ptr -- b ) a Ptr -- b ] { >ptr f }
+    # def <= (f{ptr<=}) [ *ctx |- ( a ptr:Ptr -- b ) a Ptr -- b ] { >ptr f }
+
+    # def ptr=  [ Ptr ptr:Ptr -- Bool ] { ptr> prim-ptr-eq }
+    # def ptr<  [ +Unsafe Ptr ptr:Ptr -- +Unsafe Bool ] { ptr> prim-ptr-lt }
+    # def ptr<= [ +Unsafe Ptr ptr:Ptr -- +Unsafe Bool ] { ptr> prim-ptr-le }
+
+    def @Ptr [ Ptr +Unsafe -- Ptr +Unsafe ] { prim-ptr-get }
+    def !Ptr [ Ptr Ptr +Unsafe -- +Unsafe ] { prim-ptr-set }
+
+    def @U8  [ +Unsafe |- Ptr -- U8  ] { prim-u8-get  }
+    def @U16 [ +Unsafe |- Ptr -- U16 ] { prim-u16-get }
+    def @U32 [ +Unsafe |- Ptr -- U32 ] { prim-u32-get }
+    def @U64 [ +Unsafe |- Ptr -- U64 ] { prim-u64-get }
+    def @I8  [ +Unsafe |- Ptr -- I8  ] { prim-i8-get  }
+    def @I16 [ +Unsafe |- Ptr -- I16 ] { prim-i16-get }
+    def @I32 [ +Unsafe |- Ptr -- I32 ] { prim-i32-get }
+    def @I64 [ +Unsafe |- Ptr -- I64 ] { prim-i64-get }
+    def @F32 [ +Unsafe |- Ptr -- F32 ] { prim-f32-get }
+    def @F64 [ +Unsafe |- Ptr -- F64 ] { prim-f64-get }
+
+    def !U8  [ +Unsafe |- U8  Ptr -- ] { prim-u8-set  }
+    def !U16 [ +Unsafe |- U16 Ptr -- ] { prim-u16-set }
+    def !U32 [ +Unsafe |- U32 Ptr -- ] { prim-u32-set }
+    def !U64 [ +Unsafe |- U64 Ptr -- ] { prim-u64-set }
+    def !I8  [ +Unsafe |- I8  Ptr -- ] { prim-i8-set  }
+    def !I16 [ +Unsafe |- I16 Ptr -- ] { prim-i16-set }
+    def !I32 [ +Unsafe |- I32 Ptr -- ] { prim-i32-set }
+    def !I64 [ +Unsafe |- I64 Ptr -- ] { prim-i64-set }
+    def !F32 [ +Unsafe |- F32 Ptr -- ] { prim-f32-set }
+    def !F64 [ +Unsafe |- F64 Ptr -- ] { prim-f64-set }
+
+    def alloc   [ +Unsafe |-     U64 -- Ptr ] { prim-ptr-alloc   }
+    def realloc [ +Unsafe |- Ptr U64 -- Ptr ] { prim-ptr-realloc }
+    def copy    [ +Unsafe |- Ptr U64 Ptr -- ] { prim-ptr-copy    }
+    def fill    [ +Unsafe |- U8  U64 Ptr -- ] { prim-ptr-fill    }
+
+    def free    [ +Unsafe |- Ptr      -- ] { prim-ptr-free }
+    def erase   [ +Unsafe |- U64 Ptr -- ] { dip2(0u8) fill }
+}
+
+inline patch [ Ptr Ptr ] {
+    def =  [            Ptr Ptr -- Bool ] { prim-ptr-eq }
+    # def <  [ +Unsafe |- Ptr Ptr -- Bool ] { prim-ptr-lt }
+    # def <= [ +Unsafe |- Ptr Ptr -- Bool ] { prim-ptr-le }
+}
+
+inline {
+    patch [ Ptr Int ] { def - [ +Unsafe |- Ptr Int -- Ptr ] { negate + } }
+    patch [ Ptr I64 ] { def - [ +Unsafe |- Ptr I64 -- Ptr ] { negate + } }
+    patch [ Ptr I32 ] { def - [ +Unsafe |- Ptr I32 -- Ptr ] { negate + } }
+    patch [ Ptr I16 ] { def - [ +Unsafe |- Ptr I16 -- Ptr ] { negate + } }
+    patch [ Ptr I8  ] { def - [ +Unsafe |- Ptr I8  -- Ptr ] { negate + } }
+    patch [ Ptr Nat ] { def - [ +Unsafe |- Ptr Nat -- Ptr ] { negate + } }
+    patch [ Ptr U64 ] { def - [ +Unsafe |- Ptr U64 -- Ptr ] { negate + } }
+    patch [ Ptr U32 ] { def - [ +Unsafe |- Ptr U32 -- Ptr ] { negate + } }
+    patch [ Ptr U16 ] { def - [ +Unsafe |- Ptr U16 -- Ptr ] { negate + } }
+    patch [ Ptr U8  ] { def - [ +Unsafe |- Ptr U8  -- Ptr ] { negate + } }
+
+    patch [ Ptr Int ] { def + [ +Unsafe |- Ptr Int -- Ptr ] { i64 swap prim-ptr-add } }
+    patch [ Ptr I64 ] { def + [ +Unsafe |- Ptr I64 -- Ptr ] {     swap prim-ptr-add } }
+    patch [ Ptr I32 ] { def + [ +Unsafe |- Ptr I32 -- Ptr ] { i64 swap prim-ptr-add } }
+    patch [ Ptr I16 ] { def + [ +Unsafe |- Ptr I16 -- Ptr ] { i64 swap prim-ptr-add } }
+    patch [ Ptr I8  ] { def + [ +Unsafe |- Ptr I8  -- Ptr ] { i64 swap prim-ptr-add } }
+    patch [ Ptr Nat ] { def + [ +Unsafe |- Ptr Nat -- Ptr ] { i64 swap prim-ptr-add } }
+    patch [ Ptr U64 ] { def + [ +Unsafe |- Ptr U64 -- Ptr ] { nat i64 swap prim-ptr-add } }
+    patch [ Ptr U32 ] { def + [ +Unsafe |- Ptr U32 -- Ptr ] { nat i64 swap prim-ptr-add } }
+    patch [ Ptr U16 ] { def + [ +Unsafe |- Ptr U16 -- Ptr ] { nat i64 swap prim-ptr-add } }
+    patch [ Ptr U8  ] { def + [ +Unsafe |- Ptr U8  -- Ptr ] { nat i64 swap prim-ptr-add } }
+
+    patch [ Int Ptr ] { def + [ +Unsafe |- Int Ptr -- Ptr ] { dip:i64 prim-ptr-add } }
+    patch [ I64 Ptr ] { def + [ +Unsafe |- I64 Ptr -- Ptr ] {         prim-ptr-add } }
+    patch [ I32 Ptr ] { def + [ +Unsafe |- I32 Ptr -- Ptr ] { dip:i64 prim-ptr-add } }
+    patch [ I16 Ptr ] { def + [ +Unsafe |- I16 Ptr -- Ptr ] { dip:i64 prim-ptr-add } }
+    patch [ I8  Ptr ] { def + [ +Unsafe |- I8  Ptr -- Ptr ] { dip:i64 prim-ptr-add } }
+    patch [ Nat Ptr ] { def + [ +Unsafe |- Nat Ptr -- Ptr ] { dip:i64 prim-ptr-add } }
+    patch [ U64 Ptr ] { def + [ +Unsafe |- U64 Ptr -- Ptr ] { dip(nat i64) prim-ptr-add } }
+    patch [ U32 Ptr ] { def + [ +Unsafe |- U32 Ptr -- Ptr ] { dip(nat i64) prim-ptr-add } }
+    patch [ U16 Ptr ] { def + [ +Unsafe |- U16 Ptr -- Ptr ] { dip(nat i64) prim-ptr-add } }
+    patch [ U8  Ptr ] { def + [ +Unsafe |- U8  Ptr -- Ptr ] { dip(nat i64) prim-ptr-add } }
+}
+
+
+##########
+# TUPLES #
+##########
+
+inline(
+    def(pack0,           -- [         ], prim-tup-pack0)
+    def(pack1, a         -- [a        ], prim-tup-pack1)
+    def(pack2, a b       -- [a b      ], prim-tup-pack2)
+    def(pack3, a b c     -- [a b c    ], prim-tup-pack3)
+    def(pack4, a b c d   -- [a b c d  ], prim-tup-pack4)
+    def(pack5, a b c d e -- [a b c d e], prim-tup-pack5)
+
+    def(unpack0, [         ] --          , prim-tup-unpack0)
+    def(unpack1, [a        ] -- a        , prim-tup-unpack1)
+    def(unpack2, [a b      ] -- a b      , prim-tup-unpack2)
+    def(unpack3, [a b c    ] -- a b c    , prim-tup-unpack3)
+    def(unpack4, [a b c d  ] -- a b c d  , prim-tup-unpack4)
+    def(unpack5, [a b c d e] -- a b c d e, prim-tup-unpack5)
+
+    def(pack0=, [] [] -- Bool, drop2 False)
+    def(pack1=(aeq{=}), (a a -- Bool) [a] [a] -- Bool,
+        on2:unpack1 aeq)
+    def(pack2=(aeq{=},beq{=}), (a a -- Bool, b b -- Bool) [a b] [a b] -- Bool,
+        dip:unpack2 unpack2 dip:swap
+        beq if(aeq, drop2 False))
+    def(pack3=(aeq{=},beq{=},ceq{=}), (a a -- Bool, b b -- Bool, c c -- Bool)
+            [a b c] [a b c] -- Bool,
+        dip:unpack3 unpack3 dip2:rotr dip:swap
+        ceq if(beq if(aeq, drop2 False), drop4 False))
+    def(pack4=(aeq{=},beq{=},ceq{=},deq{=}),
+            (a a -- Bool, b b -- Bool, c c -- Bool, d d -- Bool)
+            [a b c d] [a b c d] -- Bool,
+        dip:unpack4 unpack4 dip3:rot4r dip2:rotr dip:swap
+        deq if(ceq if(beq if(aeq, drop2 False), drop4 False), drop2 drop4 False))
+
+    def(pack2-repr;-contents(f{repr;},g{repr;}), (a +Str -- +Str, b +Str -- +Str) [a b] +Str -- +Str,
+        unpack2 dip(f) " " ; g)
+    def(pack3-repr;-contents(f{repr;},g{repr;},h{repr;}), (a +Str -- +Str, b +Str -- +Str, c +Str -- +Str) [a b c] +Str -- +Str,
+        unpack3 dip2(f) " " ; dip(g) " " ; h)
+    def(pack4-repr;-contents(f{repr;},g{repr;},h{repr;},i{repr;}),
+        (a +Str -- +Str, b +Str -- +Str, c +Str -- +Str, d +Str -- +Str) [a b c d] +Str -- +Str,
+        unpack4 dip3(f) " " ; dip2(g) " " ; dip(h) " " ; i)
+
+    def(pack2-repr;(f{repr;},g{repr;}), (a +Str -- +Str, b +Str -- +Str) [a b] +Str -- +Str,
+        pack2-repr;-contents(f,g) " pack2" ;)
+    def(pack3-repr;(f{repr;},g{repr;},h{repr;}), (a +Str -- +Str, b +Str -- +Str, c +Str -- +Str) [a b c] +Str -- +Str,
+        pack3-repr;-contents(f,g,h) " pack3" ;)
+    def(pack4-repr;(f{repr;},g{repr;},h{repr;},i{repr;}), (a +Str -- +Str, b +Str -- +Str, c +Str -- +Str, d +Str -- +Str) [a b c d] +Str -- +Str,
+        pack4-repr;-contents(f,g,h,i) " pack4" ;)
+)
+
+inline(
+    alias(@, prim-mut-get)
+    alias(!, prim-mut-set)
+    alias(mut-is-set, prim-mut-is-set)
+    def(modify(f), (*a t -- *b t) *a Mut(t) -- *b, dup dip(@ f) !)
+    def(memoize(f), (*a -- *a t) *a Mut(t) -- *a t,
+        dup mut-is-set if(
+            @,
+            dip(f dup) !
+        ))
+)
+def(@?, Mut(t) -- Maybe(t),
+    dup mut-is-set if(@ Some, drop None))
+
+inline def panic! [*a Str -- *b] { prim-panic }
+
+inline def panic!(s) [(*a +Str -- *b +Str) *a -- *b] {
+    Str(s) panic!
+}
+
+def(impossible!, *a -- *b, "Impossible! The impossible has occured!" panic!)
+def(expect!(f,g), (*a -- *a Bool, *a -- *b Str) *a -- *a,
+    f if(id, g panic!))
+def(assert!(f,g), (*a -- *a Bool, *a -- *b Str) *a -- *a,
+    expect!(f,g "assertion failed: " swap prim-str-cat))
+
+
+min-mirth-revision 2025_04_13_001 {
+
+    def debug(f) [ (+Debug |- *a -- *a) *a -- *a ] {
+        prim-debug-mode(
+            "[debug] " prim-debug-trace
+            f
+            "\n" prim-debug-trace
+        )
+    }
+
+    patch +Debug {
+        def +Debug(f) [ (+Debug |- *a -- *a) *a -- *a ] { prim-debug-mode(f) }
+
+        def trace [ +Debug |- Str -- Str ] { dup prim-debug-trace }
+        def trace(f) [ (+Str |- a --) +Debug |- a -- a ] { dup Str(f " ";) prim-debug-trace }
+        def trace-repr(f {repr;}) [ (+Str |- a --) +Debug |- a -- a ] { trace(f) }
+        def trace-int (f {int;})  [ (+Str |- a --) +Debug |- a -- a ] { trace(f) }
+
+        def trace-value    [  a +Debug |- ] { dup prim-debug-trace-value " " trace drop }
+        def trace-resource [ +a +Debug |- ] { prim-debug-trace-resource }
+        def trace-stack    [ *a +Debug |- ] { prim-debug-trace-stack }
+
+        def get-num-refs   [ +Debug |- a -- Nat ] { prim-debug-get-num-refs nat }
+        def get-identity   [ +Debug |- a -- U64 ] { prim-debug-get-identity }
+    }
+
+}
