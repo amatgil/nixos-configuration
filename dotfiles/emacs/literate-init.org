@@ -230,6 +230,10 @@ I've tried to stick with the true emacs binds, but my left wrist could not take 
   (define-key evil-normal-state-map (kbd "C-s") 'evil-scroll-up)
   (define-key evil-normal-state-map (kbd "s") 'avy-goto-char-timer)
   (setq avy-timeout-seconds 0.2)
+
+  ; I don't know why it complains about this. It should be set? this is so confusign
+  (setq evil-mode-buffers '())
+
 #+end_src
 
 *** Visual line set-up
