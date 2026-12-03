@@ -53,13 +53,13 @@
     wget
     yt-dlp
     #dust # du-dust
-    qbittorrent
     alacritty
     pinentry-emacs
     delta difftastic
     meld
     pandoc
-    texliveSmall #texlive.combined.scheme-full 
+    # texliveSmall
+    texlive.combined.scheme-full 
     # groff
     # encfs <- deprecated?
     qalculate-gtk
@@ -77,8 +77,6 @@
       ];})
     file
     clang-tools
-
-    neovim
 
     dmenu
     mold
@@ -153,9 +151,7 @@
     nixd
 
     # manim
-
-    sbcl
-
+    # sbcl
     #lean4
     #python313Packages.pip
     tcpdump
@@ -165,13 +161,15 @@
     signal-desktop
     typst
     krita
-    swi-prolog kissat
+    #swi-prolog kissat
     sqlite
     tmux
     zbar
     nasm
     zig
-    freecad
+    #freecad
+    halloy
+    copyparty
   ];
 
   programs = {

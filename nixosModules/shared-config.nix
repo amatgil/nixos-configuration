@@ -133,6 +133,7 @@
       openssl openssl.dev # i think the .dev is redundant
       #gexiv2 gexiv2.dev
       glib
+      ncurses # zed, developing extensions
     ];
   };
   services.envfs.enable = true;
