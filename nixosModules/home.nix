@@ -134,7 +134,7 @@
 
     evince
 
-    elmPackages.elm elmPackages.elm-language-server uglify-js
+    elmPackages.elm elmPackages.elm-language-server uglify-js elmPackages.elm-format
 
     python315
 
@@ -412,6 +412,7 @@
   xdg.configFile.plantill.source = ../dotfiles/plantill;
   xdg.configFile.awesome.source = ../dotfiles/awesome;
   xdg.configFile.tmux.source = ../dotfiles/tmux; # note the missing dot
+  xdg.configFile."copyparty.conf".source = ../dotfiles/copyparty.conf;
 
   # Emacs gets its own area
   # TODO: Extract this out into its own file
